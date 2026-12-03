@@ -1,0 +1,80 @@
+@startuml
+top to bottom direction
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #334155
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam port {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A8A
+}
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
+}
+skinparam component {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  BackgroundColor<<service>> #FFFFFF
+  BorderColor<<service>> #2563EB
+  BackgroundColor<<external>> #F1F5F9
+  BorderColor<<external>> #475569
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A8A
+}
+skinparam database {
+  BackgroundColor #F1F5F9
+  BorderColor #334155
+}
+
+title Level 2: Component Diagram - <Container Name>
+
+actor "End User" as user
+interface "IResourceAPI" as p_iresource
+
+component "<<container>>\nApplication API" as appContainer {
+  portin " " as port_in
+  portout " " as port_auth
+  portout " " as port_storage
+  portout " " as port_db
+
+  component "HTTP Route Handler\n(/api/resources)" as ctrl
+  component "ResourceService" as svc
+  component "StorageAdapter" as storageClient
+  component "ResourceRepository" as repo
+  component "PersistenceAdapter" as dbAdapter
+
+  port_in -- ctrl
+  ctrl -(0- svc : IResourceService
+  svc -(0- storageClient : IStorageClient
+  svc -(0- repo : IResourceRepository
+  repo --> dbAdapter : uses
+
+  ctrl -- port_auth
+  storageClient -- port_storage
+  dbAdapter -- port_db
+}
+
+component "Auth Provider" as authSvc <<service>>
+component "Cloud Object Storage" as objStore <<external>>
+database "Primary DB\n(owned entities:\nResources, AuditEntries)" as db <<database>>
+
+user --( p_iresource
+p_iresource -- port_in
+
+port_auth -(0- authSvc : ITokenVerify
+port_storage -(0- objStore : IObjectStorage
+port_db -(0- db : IPersistence
+
+legend bottom
+  |= Symbol |= UML Meaning |
+  | Square on boundary | Boundary port (portin / portout) |
+  | Lollipop O / Socket ( | Provided / Required interface |
+  | Ball-and-socket -(0- | Assembly connector (requiring -> providing) |
+endlegend
+@enduml

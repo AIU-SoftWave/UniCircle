@@ -1,0 +1,66 @@
+name: Bug Report / Incident (or T8 Failure Simulation)
+description: Report a defect, deployment incident, or document a planned T8 failure & recovery drill.
+title: "[Bug/Incident]: "
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for unexpected bugs/incidents **or** planned **T8 Failure & Recovery Simulation** drills. Never include live credentials or unredacted tokens.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - "Application / API Bug"
+        - "Container / Compose Issue"
+        - "AWS Learner Lab / Deployment Incident"
+        - "T8 Failure & Recovery Simulation Record"
+        - "Bonus MCP Issue"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - "Local Docker Compose"
+        - "AWS EC2 (us-east-1 / us-west-2)"
+        - "CI / GitHub Actions"
+        - "Documentation / Exporter Tooling"
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce / Fault Injected
+      placeholder: "Describe exact steps to reproduce the bug or the exact fault injected for T8 (e.g., container kill, service restart, network block)."
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed Behavior & Redacted Logs
+      placeholder: "What happened? Include redacted error output or healthcheck status."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior / Recovery Target
+      placeholder: "What should happen instead, or what recovery behavior / RTO was expected?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: root_cause_fix
+    attributes:
+      label: Root Cause, Mitigation & Lessons Learned (Fill on Resolution)
+      placeholder: "Explain root cause, PR fix, data durability check (EBS/S3), and preventive action."
+    validations:
+      required: false

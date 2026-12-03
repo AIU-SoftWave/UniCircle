@@ -1,0 +1,124 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #334155
+skinparam nodesep 30
+skinparam ranksep 45
+skinparam roundcorner 8
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam node {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #2563EB
+}
+skinparam database {
+  BackgroundColor #F1F5F9
+  BorderColor #334155
+}
+skinparam storage {
+  BackgroundColor #FEF3C7
+  BorderColor #B45309
+}
+skinparam cloud {
+  BackgroundColor #F8FAFC
+  BorderColor #475569
+}
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
+}
+
+title Figure 1: Logical AWS Architecture (CSE363 Core + Bonus Extension)
+
+together {
+  actor "End User\n(Browser / Client)" as endUser
+  actor "Cloud Operator\n(AWS CLI v2 / SSH)" as operator
+  rectangle "Bonus AI Clients" as bonusClients #F5F3FF;line:6D28D9;line.dashed {
+    component "AI Agent" as aiAgent
+    component "Claude Code / Codex\n(MCP Client)" as ideClient
+  }
+}
+
+rectangle "AWS Cloud (us-east-1 or us-west-2 — AWS Academy Learner Lab)" as awsCloud #F8FAFC;line:0F172A {
+
+  component "Internet Gateway\n(IGW)" as igw #E0F2FE;line:0284C7
+
+  rectangle "Custom VPC (10.0.0.0/16 — No NAT Gateway)" as vpc #FFFFFF;line:1E3A8A {
+
+    rectangle "Public Subnet (10.0.1.0/24)" as pubSubnet #F0FDF4;line:15803D {
+
+      rectangle "Security Group (Least Privilege)\nInbound: HTTP/HTTPS (+ SSH from Operator CIDR)\nDB Port NEVER Exposed" as sg #FEFCE8;line:CA8A04 {
+
+        node "EC2 Instance (<Instance Type>)\nAttached IAM: LabInstanceProfile (LabRole)\nEphemeral Public IPv4 (Refreshed on Lab Restart)" as ec2 {
+
+          rectangle "Docker Compose — Edge / App Network" as appNet #EFF6FF;line:2563EB {
+            component "Reverse Proxy\n(ADR-Selected)" as proxy
+            component "Application Tier\n(Web / API Containers)" as appTier
+            component "Bonus: Remote MCP Server\n(Per-User Auth — App API Only)" as mcpSrv #F5F3FF;line:6D28D9;line.dashed
+          }
+
+          rectangle "Internal Docker Network (DB Port Not Published)" as dbNet #F1F5F9;line:334155 {
+            database "Primary Database\n(ADR-Selected)" as db
+          }
+        }
+      }
+
+      storage "EBS Volume (gp3)\nPersistent App & DB Data" as ebs
+    }
+
+    rectangle "Private Subnet (10.0.2.0/24)\n(Optional Isolated Tier — No Public Route)" as privSubnet #F8FAFC;line:64748B;line.dashed {
+      component "Isolated Internal Tier\n(No Direct Internet Ingress)" as privNote #FFFFFF;line:94A3B8
+    }
+  }
+
+  rectangle "AWS Managed Services (Authenticated via LabInstanceProfile)" as awsServices #FFFBEB;line:B45309 {
+    storage "Amazon S3 Bucket\n(Private, SSE — R5 Objects & Backups)" as s3
+    storage "EBS Snapshots\n(R4 / T5 Backup & Restore)" as ebsSnap
+    component "Amazon CloudWatch\n(R6 Logs & Metrics)" as cw #FFFFFF;line:B45309
+  }
+}
+
+' External traffic through IGW
+endUser --> igw : HTTP / HTTPS
+operator --> igw : SSH (restricted) / AWS CLI
+aiAgent --> igw : Per-User Auth (MCP)
+ideClient --> igw : Per-User Auth (MCP)
+
+igw --> proxy : Public Ingress
+proxy --> appTier : Internal HTTP
+proxy --> mcpSrv : Bonus MCP Route
+
+' Strict MCP -> App API only invariant
+mcpSrv --> appTier : Authenticated App API Calls Only\n(Never Direct DB)
+
+' Internal persistence & storage
+appTier --> db : Internal Docker Network Only
+db --> ebs : Named Volume Mount
+ebs ..> ebsSnap : Snapshot / Restore (R4, T5)
+
+' AWS service integration via LabInstanceProfile
+appTier --> s3 : S3 API via LabInstanceProfile (R5)
+ec2 --> cw : Logs & Metrics (R6)
+
+' Layout alignment
+pubSubnet -[hidden]right- privSubnet
+
+legend bottom
+  |= Boundary / Line |= Architectural Meaning |
+  | Solid Box | Core CSE363 Infrastructure & Containers (R1-R8) |
+  | Dashed Purple Box | Bonus Extension (Remote MCP Server + AI Agent + Claude/Codex) |
+  | Security Invariant 1 | Database port is NEVER published to host or Internet |
+  | Security Invariant 2 | Remote MCP Server calls Application API only (never DB directly) |
+  | Learner Lab Rule | LabInstanceProfile only (no IAM creation), no NAT Gateway, us-east-1/us-west-2 |
+endlegend
+@enduml

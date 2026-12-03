@@ -1,0 +1,72 @@
+name: Feature / Application Task
+description: Plan and track an application, API, UI, container, or optional MCP feature.
+title: "[Feature]: "
+labels: ["type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for stack-agnostic feature work tied to CSE363 requirements (`R1`–`R8`) or the optional `M4` Bonus.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Lead Area
+      options:
+        - "area:1-arch — Solution Architect & Researcher"
+        - "area:2-app — Application Engineering"
+        - "area:3-container — Containerization & Compose"
+        - "area:4-aws — AWS Infrastructure & Storage"
+        - "area:5-qa — QA & Verification"
+        - "area:6-docs — Documentation & Report"
+        - "area:bonus-mcp — Optional AI Agent & MCP Bonus"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Target Milestone
+      options:
+        - "M1 — Proposal (2026-12-05)"
+        - "M2 — Checkpoint (~2026-12-19)"
+        - "M3 — Final Core Submission (~2026-12-26)"
+        - "M4 — Optional AI Agent & MCP Bonus"
+    validations:
+      required: true
+
+  - type: input
+    id: requirements
+    attributes:
+      label: Linked CSE363 Requirement(s) / ADR(s)
+      placeholder: "e.g., R1, R2, FR-03, ADR-001"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: User Story / Problem Statement
+      placeholder: "As a <user role>, I want to <action>, so that <outcome>."
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Clear, testable conditions for closing this issue.
+      placeholder: |
+        - [ ] Endpoint/UI workflow implemented using synthetic test data
+        - [ ] Unit/integration or manual verification steps documented
+        - [ ] No hardcoded secrets or stack-specific credentials committed
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies & Notes
+      placeholder: "Blocked by #..., relates to ADR-..."
+    validations:
+      required: false

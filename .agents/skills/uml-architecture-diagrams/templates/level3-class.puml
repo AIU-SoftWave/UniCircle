@@ -1,0 +1,75 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam classFontSize 12
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam ArrowColor #444444
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #555555
+  BackgroundColor<<component>> #D5EFE0
+  BorderColor<<component>> #2E8B57
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #555555
+}
+hide empty members
+
+title Level 3: Code - Class Diagram (<Service Name>)
+
+interface IResourceService <<provided>> {
+  +createResource(ownerId, payload): Resource
+  +archiveResource(resourceId): void
+}
+
+class ResourceService <<component>> {
+  -repository: IResourceRepository
+  -storageClient: IStorageClient
+  --
+  +createResource(ownerId, payload): Resource
+  +archiveResource(resourceId): void
+}
+
+interface IStorageClient <<required - Object Storage>> {
+  +putObject(key, content): ObjectRef
+  +deleteObject(key): void
+}
+
+interface IResourceRepository <<required - Database>> {
+  +save(resource): void
+  +findById(resourceId): Resource
+}
+
+class Resource {
+  -id: String
+  -ownerId: String
+  -status: String
+  --
+  +archive(): void
+}
+
+class AttachmentRef {
+  -objectKey: String
+  -contentType: String
+  -sizeBytes: int
+}
+
+IResourceService <|.. ResourceService
+ResourceService --> IStorageClient
+ResourceService --> IResourceRepository
+IResourceRepository "1" -- "0..*" Resource : stores
+Resource *-- "0..*" AttachmentRef
+
+legend right
+  |<#D5EFE0>   | Class of a component |
+  |<#FFFFFF>   | Interface / domain class |
+  | Solid arrow | Uses (required interface / class) |
+  | Dotted arrow, hollow head | Implements (provided interface) |
+  | Filled diamond | Composition |
+endlegend
+@enduml

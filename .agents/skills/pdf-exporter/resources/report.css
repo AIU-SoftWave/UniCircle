@@ -1,0 +1,346 @@
+/* ==========================================================================
+   AIU · CSE363 Cloud Computing — Publication-Grade A4 Report Stylesheet
+   Engine: WeasyPrint (via Pandoc --pdf-engine=weasyprint)
+   ========================================================================== */
+
+:root {
+  --aiu-navy: #1E3A8A;
+  --aiu-navy-dark: #172554;
+  --aiu-crimson: #B91C1C;
+  --ink-primary: #1E293B;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+  --surface-subtle: #F8FAFC;
+  --surface-code: #F1F5F9;
+  --border-light: #CBD5E1;
+  --border-subtle: #E2E8F0;
+}
+
+/* Page Geometry & Running Headers / Footers */
+@page {
+  size: A4 portrait;
+  margin: 22mm 20mm 22mm 20mm;
+
+  @top-left {
+    content: "AIU · CSE363 Cloud Computing";
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #475569;
+    letter-spacing: 0.02em;
+    border-bottom: 0.6pt solid #CBD5E1;
+    padding-bottom: 3mm;
+    margin-bottom: 4mm;
+    vertical-align: bottom;
+  }
+
+  @top-right {
+    content: string(doc-title);
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 8.5pt;
+    color: #64748B;
+    border-bottom: 0.6pt solid #CBD5E1;
+    padding-bottom: 3mm;
+    margin-bottom: 4mm;
+    vertical-align: bottom;
+  }
+
+  @bottom-left {
+    content: "Alamein International University";
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 8.5pt;
+    color: #64748B;
+    border-top: 0.6pt solid #E2E8F0;
+    padding-top: 3mm;
+    margin-top: 4mm;
+    vertical-align: top;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", "Segoe UI", Arial, sans-serif;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #1E3A8A;
+    border-top: 0.6pt solid #E2E8F0;
+    padding-top: 3mm;
+    margin-top: 4mm;
+    vertical-align: top;
+  }
+}
+
+@page :first {
+  @top-left {
+    content: none;
+    border-bottom: none;
+  }
+  @top-right {
+    content: none;
+    border-bottom: none;
+  }
+}
+
+/* Base Typography */
+html {
+  font-size: 10.2pt;
+}
+
+body {
+  font-family: "Inter", "Liberation Sans", "DejaVu Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink-primary);
+  line-height: 1.55;
+  margin: 0;
+  padding: 0;
+  orphans: 3;
+  widows: 3;
+}
+
+/* Pandoc Title Block Header (when --title or YAML title is supplied) */
+header#title-block-header {
+  margin-bottom: 1.4em;
+  padding-bottom: 0.9em;
+  border-bottom: 2.5pt solid var(--aiu-navy);
+  position: relative;
+}
+
+header#title-block-header h1.title {
+  string-set: doc-title content();
+  font-size: 20pt;
+  line-height: 1.2;
+  color: var(--aiu-navy);
+  margin: 0 0 0.25em 0;
+  padding: 0;
+  border: none;
+}
+
+header#title-block-header p.subtitle {
+  font-size: 11.5pt;
+  color: var(--ink-secondary);
+  margin: 0.2em 0 0.4em 0;
+}
+
+header#title-block-header p.author,
+header#title-block-header p.date {
+  font-size: 9.5pt;
+  color: var(--ink-muted);
+  margin: 0.15em 0;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 700;
+  line-height: 1.25;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+h1 {
+  string-set: doc-title content();
+  font-size: 17.5pt;
+  color: var(--aiu-navy);
+  margin-top: 1.3em;
+  margin-bottom: 0.55em;
+  padding-bottom: 0.25em;
+  border-bottom: 2pt solid var(--aiu-crimson);
+}
+
+body > h1:first-child {
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 13.5pt;
+  color: var(--aiu-navy);
+  margin-top: 1.25em;
+  margin-bottom: 0.45em;
+  padding-bottom: 0.18em;
+  border-bottom: 0.8pt solid var(--border-light);
+}
+
+h3 {
+  font-size: 11.3pt;
+  color: var(--aiu-navy-dark);
+  margin-top: 1.05em;
+  margin-bottom: 0.35em;
+}
+
+h4 {
+  font-size: 10.2pt;
+  color: var(--ink-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-top: 0.9em;
+  margin-bottom: 0.3em;
+}
+
+/* Paragraphs, Links, and Lists */
+p {
+  margin-top: 0;
+  margin-bottom: 0.65em;
+  text-align: left;
+}
+
+a {
+  color: var(--aiu-navy);
+  text-decoration: none;
+  border-bottom: 0.5pt solid #93C5FD;
+}
+
+ul, ol {
+  margin-top: 0.2em;
+  margin-bottom: 0.7em;
+  padding-left: 1.45em;
+}
+
+li {
+  margin-bottom: 0.25em;
+}
+
+li > p {
+  margin-bottom: 0.25em;
+}
+
+strong {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+hr {
+  border: none;
+  border-top: 1pt solid var(--border-light);
+  margin: 1.2em 0;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85em 0 1em 0;
+  font-size: 9.2pt;
+  line-height: 1.4;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+thead {
+  display: table-header-group;
+}
+
+tfoot {
+  display: table-footer-group;
+}
+
+tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+th {
+  background-color: var(--aiu-navy);
+  color: #FFFFFF;
+  font-weight: 600;
+  text-align: left;
+  padding: 6pt 8pt;
+  border: 0.6pt solid var(--aiu-navy);
+}
+
+td {
+  padding: 5.5pt 8pt;
+  border: 0.6pt solid var(--border-light);
+  vertical-align: top;
+}
+
+tbody tr:nth-child(even) {
+  background-color: var(--surface-subtle);
+}
+
+/* Figures & Responsive PNG Diagrams */
+figure {
+  margin: 0.9em 0 1.1em 0;
+  padding: 0.4em;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.75em auto;
+}
+
+figure img {
+  margin: 0 auto 0.45em auto;
+  border: 0.5pt solid var(--border-subtle);
+  border-radius: 3pt;
+  padding: 3pt;
+  background: #FFFFFF;
+}
+
+figcaption {
+  font-size: 8.8pt;
+  color: var(--ink-secondary);
+  font-style: italic;
+  text-align: center;
+  margin-top: 0.25em;
+}
+
+/* Code Blocks & Inline Code */
+code {
+  font-family: "JetBrains Mono", "Liberation Mono", "DejaVu Sans Mono", "Consolas", monospace;
+  font-size: 8.8pt;
+  background-color: var(--surface-code);
+  color: #0F172A;
+  padding: 1pt 3.5pt;
+  border-radius: 2.5pt;
+}
+
+pre {
+  background-color: var(--surface-code);
+  border: 0.6pt solid var(--border-light);
+  border-left: 3pt solid var(--aiu-navy);
+  border-radius: 3pt;
+  padding: 8pt 10pt;
+  margin: 0.75em 0 0.95em 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+pre code {
+  background-color: transparent;
+  padding: 0;
+  font-size: 8.3pt;
+  line-height: 1.42;
+}
+
+/* Blockquote Callouts */
+blockquote {
+  margin: 0.85em 0 0.95em 0;
+  padding: 8pt 12pt;
+  background-color: var(--surface-subtle);
+  border-left: 3.5pt solid var(--aiu-crimson);
+  border-top: 0.5pt solid var(--border-subtle);
+  border-right: 0.5pt solid var(--border-subtle);
+  border-bottom: 0.5pt solid var(--border-subtle);
+  border-radius: 0 3pt 3pt 0;
+  color: var(--ink-primary);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+blockquote > p:last-child {
+  margin-bottom: 0;
+}
+
+blockquote strong:first-child {
+  color: var(--aiu-crimson);
+}
+
+/* Explicit Page Break Helper */
+.page-break {
+  break-before: page;
+  page-break-before: always;
+}

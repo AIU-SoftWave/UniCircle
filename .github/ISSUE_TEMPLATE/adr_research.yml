@@ -1,0 +1,68 @@
+name: ADR / Architecture Research Decision
+description: Propose and document an Architecture Decision Record following the CSE363 Section 6 7-field structure.
+title: "[ADR-XXX]: "
+labels: ["type:adr", "area:1-arch"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow the **CSE363 Section 6** 7-field decision record format (final written ADR in `docs/04-adr/` must stay `<= 1 page`).
+
+  - type: input
+    id: decision_question
+    attributes:
+      label: 1. Decision Question
+      placeholder: "What concrete architectural or technology choice are we deciding?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 2. Alternatives Considered
+      placeholder: "List 2–4 realistic candidate options evaluated by the team."
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 3. Evaluation Criteria
+      placeholder: "e.g., AWS Learner Lab compatibility, team familiarity, operational simplicity, resource footprint, security."
+    validations:
+      required: true
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: 4. Sources
+      placeholder: "Official documentation links, AWS Academy guides, benchmarks, or course slides."
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 5. Evidence (Tag each item as [measured], [estimated], or [opinion])
+      placeholder: |
+        - [measured] ...
+        - [estimated] ...
+        - [opinion] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: choice
+    attributes:
+      label: 6. Choice and Justification
+      placeholder: "State the selected option and why it wins against the criteria."
+    validations:
+      required: true
+
+  - type: textarea
+    id: limitations
+    attributes:
+      label: 7. Limitations & Trade-offs
+      placeholder: "Document known drawbacks, risks, and conditions that would trigger revisiting this ADR."
+    validations:
+      required: true

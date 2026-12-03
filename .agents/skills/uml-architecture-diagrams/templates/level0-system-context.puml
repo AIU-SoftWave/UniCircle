@@ -1,0 +1,78 @@
+@startuml
+left to right direction
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #334155
+skinparam nodesep 16
+skinparam ranksep 85
+skinparam port {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A8A
+}
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
+}
+skinparam component {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  BackgroundColor<<external>> #F1F5F9
+  BorderColor<<external>> #475569
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A8A
+}
+
+title Level 0: System Context Diagram - <System Name>
+
+' Left-side actors & provided interfaces
+actor "End User" as user_left
+interface "IApplicationAPI" as i_app
+interface "IAuth" as i_auth
+
+component "<<system>>\n<System Name>" as sys {
+  ' Left boundary ports
+  portin " " as p_app
+  portin " " as p_auth
+
+  ' Right boundary ports (provided on right + required external)
+  portout " " as p_admin
+  portout " " as p_storage
+  portout " " as p_telemetry
+}
+
+' Right-side provided interfaces, actors, and external systems
+interface "IAdminOps" as i_admin
+actor "Cloud Operator" as admin
+component "Cloud Object Storage" as objStore <<external>>
+component "Monitoring Service" as monitorSvc <<external>>
+
+admin -[hidden]right- objStore
+objStore -[hidden]right- monitorSvc
+
+' Left provided interfaces wired to left boundary ports
+i_app -- p_app
+i_auth -- p_auth
+user_left --( i_app
+user_left --( i_auth
+
+' Right provided interface wired to right boundary port
+p_admin -- i_admin
+i_admin )-- admin
+
+' Required external interfaces via ball-and-socket
+p_storage -(0- objStore : IObjectStorage
+p_telemetry -(0- monitorSvc : IObservability
+
+legend bottom
+  |= Symbol |= UML Meaning |
+  | Square on boundary | Port (every interface attaches to a port) |
+  | Circle (lollipop) | Provided interface exposed by the system |
+  | Half-circle (socket) | Required interface consumed by actor or system |
+  | Ball-and-socket -(0- | Assembly connector (requiring -> providing) |
+  | <<external>> | External cloud or third-party service |
+endlegend
+@enduml

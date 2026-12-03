@@ -1,0 +1,45 @@
+# ==============================================================================
+# CODEOWNERS — AIU-SoftWave/UniCircle (CSE363 Cloud Computing Project)
+# ==============================================================================
+
+# Area 1: Solution Architect / Researcher (Team Leader)
+/LICENSE                                @AbooSalh
+/CODE_OF_CONDUCT.md                     @AbooSalh
+/SECURITY.md                            @AbooSalh
+/CONTRIBUTING.md                        @AbooSalh
+/.github/                               @AbooSalh
+/AGENTS.md                              @AbooSalh
+/CLAUDE.md                              @AbooSalh
+/GEMINI.md                              @AbooSalh
+/.agents/                               @AbooSalh
+/docs/00-proposal/                      @AbooSalh
+/docs/01-brd/                           @AbooSalh
+/docs/04-adr/                           @AbooSalh
+/docs/05-diagrams/                      @AbooSalh
+
+# Area 2: AWS Compute & Networking (EC2, VPC, Subnets, Routing, SGs)
+/infra/vpc/                             @Omaral-Mukhtar @AbooSalh
+/infra/ec2/                             @Omaral-Mukhtar @AbooSalh
+/docs/03-architecture/VPC_NETWORKING.md @Omaral-Mukhtar @AbooSalh
+
+# Area 3: Identity & Storage (IAM LabInstanceProfile, EBS, S3, Backup/Restore)
+/infra/iam/                             @Slim-Hady @AbooSalh
+/infra/storage/                         @Slim-Hady @AbooSalh
+/docs/03-architecture/IAM_MATRIX.md     @Slim-Hady @AbooSalh
+
+# Area 4: Docker & Deployment (Dockerfile, Compose, Container Networking)
+/**/Dockerfile*                         @yomnaElmenawy @AbooSalh
+/**/.dockerignore                       @yomnaElmenawy @AbooSalh
+/compose*.yaml                          @yomnaElmenawy @AbooSalh
+/docker-compose*.yml                    @yomnaElmenawy @AbooSalh
+
+# Area 5: Automation & Cost (AWS CLI Scripts, Monitoring, Cost & Cleanup)
+/infra/scripts/                         @muhammedhanii @AbooSalh
+/docs/06-operations/                    @muhammedhanii @AbooSalh
+
+# Area 6: Testing & Documentation (SRS, T1-T8 Evidence, README, Report)
+/README.md                              @Sondous-Adel @AbooSalh
+/docs/02-srs/                           @Sondous-Adel @AbooSalh
+/docs/07-verification/                  @Sondous-Adel @AbooSalh
+/docs/08-report/                        @Sondous-Adel @AbooSalh
+/docs/09-presentation/                  @Sondous-Adel @AbooSalh

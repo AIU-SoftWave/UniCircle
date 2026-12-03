@@ -1,0 +1,24 @@
+# Auto-detect text files and normalize line endings to LF in the repo
+* text=auto
+
+# Enforce LF on scripts, containers, configs, diagrams, and documentation
+*.sh         text eol=lf
+Dockerfile*  text eol=lf
+*.yaml       text eol=lf
+*.yml        text eol=lf
+*.puml       text eol=lf
+*.md         text eol=lf
+*.json       text eol=lf
+*.css        text eol=lf
+*.py         text eol=lf
+
+# Treat binary assets explicitly as binary
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.gif        binary
+*.ico        binary
+*.pdf        binary
+*.pptx       binary
+*.docx       binary
+*.zip        binary

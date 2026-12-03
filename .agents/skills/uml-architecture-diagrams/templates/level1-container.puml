@@ -1,0 +1,91 @@
+@startuml
+left to right direction
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #334155
+skinparam nodesep 22
+skinparam ranksep 65
+skinparam port {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A8A
+}
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
+}
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #94A3B8
+  FontColor #1E293B
+}
+skinparam component {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  BackgroundColor<<service>> #FFFFFF
+  BorderColor<<service>> #2563EB
+  BackgroundColor<<external>> #F1F5F9
+  BorderColor<<external>> #475569
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1E3A8A
+}
+skinparam database {
+  BackgroundColor #F1F5F9
+  BorderColor #334155
+}
+
+title Level 1: Container Diagram - <System Name>
+
+actor "End User" as user
+
+interface "IWebUI" as ext_iweb
+interface "IApplicationAPI" as ext_iapi
+
+component "<<system>>\n<System Name>" as sys {
+  portin " " as p_web
+  portin " " as p_api
+
+  portout " " as p_storage
+  portout " " as p_db
+
+  package "Application Tier" as g_core {
+    component "Web Frontend" as webSvc <<service>>
+    component "Application API" as apiSvc <<service>>
+    component "Background Worker" as workerSvc <<service>>
+  }
+
+  ' Delegation from boundary ports to owning containers
+  p_web -- webSvc
+  p_api -- apiSvc
+
+  ' Cross-container assembly connectors (requiring -> providing)
+  webSvc -(0- apiSvc : IApplicationAPI
+  apiSvc -(0- workerSvc : IJobDispatch
+
+  ' Delegation to external / persistence boundary ports
+  apiSvc -- p_storage
+  g_core -- p_db
+}
+
+component "Cloud Object Storage" as objStore <<external>>
+database "Primary Database\n(Internal Network Only)" as sharedDb <<database>>
+
+ext_iweb -- p_web
+ext_iapi -- p_api
+user --( ext_iweb
+user --( ext_iapi
+
+p_storage -(0- objStore : IObjectStorage
+p_db -(0- sharedDb : IPersistence
+
+legend bottom
+  |= Symbol |= UML Meaning |
+  | <<service>> component | Deployable container / service |
+  | Square on boundary | Port (portin left / portout right) |
+  | Ball-and-socket -(0- | Assembly connector (requiring -> providing) |
+  | <<external>> / <<database>> | External cloud service / Owned database |
+endlegend
+@enduml

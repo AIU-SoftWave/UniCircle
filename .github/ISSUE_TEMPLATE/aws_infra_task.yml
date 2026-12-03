@@ -1,0 +1,64 @@
+name: AWS Infrastructure Task
+description: Track EC2, EBS, S3, networking, HTTPS/TLS, or teardown work under AWS Academy Learner Lab rules.
+title: "[Infra]: "
+labels: ["type:infra", "area:4-aws"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        All AWS tasks MUST obey **AWS Academy Learner Lab** constraints (`SECURITY.md`): allowed regions only, `LabInstanceProfile`, zero paid NAT Gateways or unused Elastic IPs, and zero committed credentials.
+
+  - type: dropdown
+    id: region
+    attributes:
+      label: AWS Region
+      options:
+        - "us-east-1 (Preferred)"
+        - "us-west-2"
+    validations:
+      required: true
+
+  - type: input
+    id: requirements
+    attributes:
+      label: Linked CSE363 Requirement(s) & Test(s)
+      placeholder: "e.g., R3, R4, R5, R7, T3, T4"
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Infrastructure Scope & Expected State
+      placeholder: "Describe the AWS resources, scripts, Security Group rules, volume mounts, or TLS config to provision/update."
+    validations:
+      required: true
+
+  - type: textarea
+    id: cost_and_limits
+    attributes:
+      label: Learner Lab Restrictions & Cost Awareness
+      description: Estimate hourly/monthly cost impact and confirm how resources survive or handle 4-hour lab session resets.
+      placeholder: |
+        - Estimated cost / instance sizing: e.g., single t3.micro / t3.small stopped when idle
+        - IAM role used: LabInstanceProfile (no custom IAM roles/users)
+        - 4-hour session reset impact & recovery:
+        - Teardown / cleanup step:
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: Mandatory AWS Academy Guardrails
+      options:
+        - label: Uses only `us-east-1` or `us-west-2`
+          required: true
+        - label: Uses pre-existing `LabInstanceProfile` (no custom IAM roles/users/long-lived keys)
+          required: true
+        - label: No paid NAT Gateway and no unassociated Elastic IPs
+          required: true
+        - label: Database/internal ports remain private (never exposed to `0.0.0.0/0`)
+          required: true
+        - label: Teardown / stop instructions will be documented in `README.md` or `infra/`
+          required: true
