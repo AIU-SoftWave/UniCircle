@@ -86,9 +86,17 @@ Agents MUST enforce these non-negotiable security controls at all times (see `.a
   - Every non-trivial change starts from a tracked GitHub Issue.
   - PR bodies MUST use the repository PR template and include `Closes #<issue-number>` (or `Refs #<issue-number>`).
   - Never push directly to `main`.
-- **Standard Labels:** `core`, `bonus`, `docs`, `infra`, `security`, `adr`, `verification`, `bug`, `enhancement`.
-- **Standard Milestones:** `M1: Proposal & Architecture`, `M2: Core Implementation`, `M3: Verification & Report`, `M4: Bonus MCP & Agent`.
-- **CLI Usage:** Prefer `gh issue`, `gh pr`, and `gh run` for inspecting issues, opening PRs, and reviewing CI checks.
+- **Standard Labels:**
+  - Areas: `area:architecture`, `area:aws-network`, `area:iam-storage`, `area:docker`, `area:automation-cost`, `area:qa-docs`, `area:app`, `area:bonus-mcp`
+  - Requirements & Verification: `req:R1-ec2` .. `req:R8-ops-cost`, `verify:T1-T8`
+  - Type & Priority: `type:docs`, `type:adr`, `type:diagram`, `type:infra`, `type:feature`, `type:test`, `priority:P0-blocker`, `priority:P1-core`, `priority:P2-bonus`
+- **Standard Milestones:** `M0: Repo Bootstrap & Team Onboarding`, `M1: Milestone A — Proposal & Architecture Approval`, `M2: Milestone B — Technical Checkpoint`, `M3: Milestone C — Core Final Submission & T1-T8`, `M4: Bonus — AI Agent & Remote MCP Integration`.
+- **Native Issue Dependencies (`blocked_by`):** Whenever an issue depends on another issue (e.g., compilation blocked by section PRs, implementation blocked by an ADR, or verification blocked by deployment), **MUST** link them using GitHub's native Issue Dependencies API so blockers display in Issues and Project V2:
+  ```bash
+  BLOCKER_ID=$(gh api repos/AIU-SoftWave/UniCircle/issues/<blocker-num> --jq '.id')
+  gh api --method POST repos/AIU-SoftWave/UniCircle/issues/<blocked-num>/dependencies/blocked_by -F "issue_id=${BLOCKER_ID}"
+  ```
+- **CLI Usage:** Prefer `gh issue`, `gh pr`, `gh api`, and `gh run` for inspecting issues, linking dependencies, opening PRs, and reviewing CI checks.
 
 ---
 
