@@ -100,6 +100,8 @@ rectangle "AWS Cloud — Region: us-east-1 (Single AZ: us-east-1a | AWS Academy 
   }
 }
 
+actor "End User\n(Student / Organizer\nBrowser)" as endUserS3
+
 ' 1. External Actors -> IGW
 endUser --> igw : 1. HTTPS (443) / HTTP (80)
 operator --> igw : 2a. SSH (22/tcp)\n<OPERATOR_IP>/32
@@ -123,7 +125,7 @@ sshBastion .right.> ec2Db : 2b. Bastion SSH (22/tcp)\n(sg-app -> sg-db)
 db --> ebs : Volume Mount\n(/mnt/db-data)
 ebs ..> ebsSnap : 7a. Snapshot / Restore (T5)
 appTier --> s3 : 4a. S3 API (443)\nvia LabInstanceProfile
-endUser ..> s3 : 4b. Presigned HTTPS\n(Authorized Assets)
+endUserS3 .up.> s3 : 4b. Presigned HTTPS\n(Authorized Assets)
 db ..> vpceS3 : 6. Offline Pull\n(Optional $0)
 vpceS3 ..> s3 : S3 Prefix Route
 appTier ..> cw : 7b. Logs & Metrics (R8)
