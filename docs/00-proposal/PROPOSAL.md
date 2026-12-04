@@ -52,18 +52,27 @@ Campus student families—spanning Sports, Job Fairs, Hackathons, and technical 
 
 ### 4.1 Containerized Deployment Plan (Docker & Compose)
 
-UniCircle will run as a multi-container stack defined in a single `compose.yaml` on the EC2 instance:
-- **Services:** at least two cooperating containers — an **Application** service (built from our own `Dockerfile`) and a **Database** service — behind a **reverse proxy** that terminates HTTPS/TLS as the only public entry point (proxy software chosen in an ADR). The core design runs all services on the public EC2 host; moving the database container to the private-subnet EC2 host (as in the architecture diagram) is our planned bonus extension.
-- **Network isolation:** the database sits on an internal Compose network and its port is **never published** to the host; the application reaches it by service name only.
-- **Persistence:** database files are bind-mounted to the attached **EBS** volume, so data survives container recreation and EC2 stop/start (`R4`, `T3`).
-- **Reliability:** every service has a `healthcheck` and `restart: unless-stopped`; the application starts only after the database is healthy.
-- **Configuration:** settings come from an untracked `.env`; the repo only contains `.env.example` with fake values.
+UniCircle follows the 2-EC2 topology in the architecture diagram, and every service runs as a container:
+
+**App host — EC2 #1 (public subnet), one `compose.yaml`:**
+- **Reverse proxy:** the only public entry point — HTTPS on 443 with a valid certificate for our domain (port 80 only redirects to HTTPS); it routes web/API traffic to the application and `/mcp` to the MCP server.
+- **Application:** built from our own `Dockerfile` (web UI + HTTP API); it reaches S3 through the EC2 `LabInstanceProfile`, with no stored keys.
+- **MCP server (M4 bonus):** a separate container on its own internal network, exposing one Streamable HTTP endpoint (`/mcp`) behind the proxy. It checks a per-user Bearer token on every request and calls the **application HTTP API only**, never the database. The in-app AI agent, Claude and Codex all connect to this same endpoint.
+
+**DB host — EC2 #2 (private subnet, no public IP):**
+- **Database:** runs as a container whose port is published only on the host's private IP; `sg-db` accepts it only from `sg-app`, so it is never reachable from the internet.
+- **Offline images:** with no NAT Gateway, the image is delivered via `docker save` → S3 (gateway VPC endpoint) → `docker load`, or through a pre-built AMI.
+- **Persistence:** database files are bind-mounted to the **EBS** volume attached to this host (`/mnt/db-data`), so data survives container recreation and EC2 stop/start (`R4`, `T3`).
+
+**Common practices on both hosts:**
+- **Reliability:** every service has a `healthcheck` and `restart: unless-stopped`; the application retries its database connection on startup.
+- **Configuration & secrets:** database credentials and MCP tokens come from an untracked `.env`; the repo only contains `.env.example` with fake values.
 - **Image quality:** we plan a **multi-stage build** and a **non-root user**, and will measure image size before and after (`R2`).
-- **Fast redeploy:** after each 4-hour Learner Lab reset, the stack is rebuilt from the repository with one command (`docker compose up -d --build`).
+- **Fast redeploy:** after each 4-hour Learner Lab reset, each host restarts its stack from the repository with `docker compose up -d`.
+- **Fallback:** if the private DB host cannot be provisioned in the lab, the database container moves into the app host's Compose stack on an internal network (the core single-EC2 design), so the core requirements never depend on the bonus.
 
-The exact language and database engine will be chosen in our Week 12 ADRs.
+The exact language, database engine and reverse proxy will be chosen in our Week 12 ADRs.
 
----
 
 ---
 ## 5. Preliminary AWS Cost & Risk Table
