@@ -2,5 +2,6 @@
 
 > **Academic Integrity Notice:** Every team member must keep this log accurate and up to date with each meaningful completed task, PR, document, deployment, or verification test. Link directly to GitHub Issues, Pull Requests, commits, or evidence files.
 
-| Member | GitHub Handle | Lead Area | Task | Date | Issue/PR | Commit/Evidence |
-| :--- | :--- | :--- | :--- | :---: | :--- | :--- |
+| Member         | GitHub Handle    | Lead Area              | Task                                                                                                                                               |    Date    | Issue/PR | Commit/Evidence                |
+| :------------- | :--------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :--------: | :------- | :----------------------------- |
+| Yomna Elmenawy | `@yomnaElmenawy` | 4. Docker & Deployment | Wrote Proposal §4.1 containerized deployment plan (2-EC2 Compose layout, MCP container, EBS persistence, image optimizations, single-EC2 fallback) | 2026-12-04 | #5 / #11 | `docs/00-proposal/PROPOSAL.md` |
