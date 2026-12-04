@@ -50,18 +50,22 @@ Campus student families—spanning Sports, Job Fairs, Hackathons, and technical 
 
 *Caption: High-level containerized deployment on AWS Academy Learner Lab EC2 (reverse proxy with HTTPS/TLS, application service, EBS-backed database container, and Amazon S3 bucket accessed via `LabInstanceProfile`). Technology stack choices will be finalized in Week 12 ADRs (`docs/04-adr/`).*
 
-
 ### 4.1 Containerized Deployment Plan (Docker & Compose)
 
 UniCircle will run as a multi-container stack defined in a single `compose.yaml` on the EC2 instance:
-- **Services:** at least two cooperating containers — an **Application** service (built from our own `Dockerfile`) and a **Database** service. A reverse proxy for HTTPS may be added later.
+- **Services:** at least two cooperating containers — an **Application** service (built from our own `Dockerfile`) and a **Database** service — behind a **reverse proxy** that terminates HTTPS/TLS as the only public entry point (proxy software chosen in an ADR). The core design runs all services on the public EC2 host; moving the database container to the private-subnet EC2 host (as in the architecture diagram) is our planned bonus extension.
 - **Network isolation:** the database sits on an internal Compose network and its port is **never published** to the host; the application reaches it by service name only.
 - **Persistence:** database files are bind-mounted to the attached **EBS** volume, so data survives container recreation and EC2 stop/start (`R4`, `T3`).
 - **Reliability:** every service has a `healthcheck` and `restart: unless-stopped`; the application starts only after the database is healthy.
 - **Configuration:** settings come from an untracked `.env`; the repo only contains `.env.example` with fake values.
-- **Image quality:** we plan a **multi-stage build** and a **non-root user**, and will measure image size before and after (`R6`).
+- **Image quality:** we plan a **multi-stage build** and a **non-root user**, and will measure image size before and after (`R2`).
 - **Fast redeploy:** after each 4-hour Learner Lab reset, the stack is rebuilt from the repository with one command (`docker compose up -d --build`).
 
+The exact language and database engine will be chosen in our Week 12 ADRs.
+
+---
+
+---
 The exact language and database engine will be chosen in our Week 12 ADRs.
 ---
 
