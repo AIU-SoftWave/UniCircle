@@ -66,9 +66,6 @@ The exact language and database engine will be chosen in our Week 12 ADRs.
 ---
 
 ---
-The exact language and database engine will be chosen in our Week 12 ADRs.
----
-
 ## 5. Preliminary AWS Cost & Risk Table
 
 | AWS Resource / Risk Item | Planned Configuration (Learner Lab Safe) | Estimated Cost / Impact | Mitigation & Guardrail |
