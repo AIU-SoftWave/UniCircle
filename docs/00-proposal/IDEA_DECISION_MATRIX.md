@@ -29,7 +29,7 @@ Score each criterion from **1 (Low)** to **5 (High)** during kickoff. All candid
    - **Preferred Public Repository Name** under `AIU-SoftWave` (short, kebab-case, e.g., `cse363-<short-name>`)
    - **Optional Tech Stack Preferences** (recorded separately in **Issue #2** — all final stack choices are documented in Week 12 ADRs, not assumed upfront)
 3. **Decision Rule:** Highest total score wins. In case of a tie, the team discusses trade-offs for 10 minutes and holds a runoff vote.
-4. **Lock-In:** Once decided, update `README.md`, rename/create `AIU-SoftWave/<repo-name>`, and populate `docs/00-proposal/PROPOSAL.md` from `PROPOSAL_TEMPLATE.md` before **Sat 2026-12-05**.
+4. **Lock-In:** Once decided, update `README.md`, rename/create `AIU-SoftWave/<repo-name>`, and populate [`docs/00-proposal/PROPOSAL.md`](./PROPOSAL.md) before **Sat 2026-12-05**.
 
 ---
 
