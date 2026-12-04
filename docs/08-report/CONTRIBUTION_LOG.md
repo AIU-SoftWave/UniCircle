@@ -4,3 +4,4 @@
 
 | Member | GitHub Handle | Lead Area | Task | Date | Issue/PR | Commit/Evidence |
 | :--- | :--- | :--- | :--- | :---: | :--- | :--- |
+| Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Designed and rendered initial 2-EC2 AWS architecture diagram (`architecture-initial.puml` / `.png`) | 2026-12-04 | #3 | `docs/05-diagrams/architecture-initial.png` |
