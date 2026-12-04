@@ -35,28 +35,25 @@ Campus student families—spanning Sports, Job Fairs, Hackathons, and technical 
 2. The application enforces capacity limits and duplicate-registration checks, persists the registration transaction in the EBS-backed database, and stores any attached binary object in private S3.
 3. When a Student or Organizer requests a protected asset (poster, latest rulebook version, or attendee CSV export), the application verifies role/ownership authorization and returns a short-lived S3 presigned URL while keeping S3 Block Public Access enabled (`R5`, `T4`).
 
-### Storage Split Justification & Optional M4 Bonus Intent
-<!-- Issue #4 (@Slim-Hady): expand EBS/S3/IAM LabInstanceProfile rationale as needed -->
-- **Amazon EBS (Block Storage):** Stores stateful relational/transactional database files (users, student families, activities, registrations, file metadata) mounted into the database container so structured records survive container and EC2 instance restarts and support snapshot/restore (`R4`, `T3`, `T5`).
-- **Amazon S3 (Object Storage):** Stores unstructured binary objects (event posters, versioned hackathon rulebooks, synthetic Job Fair CVs, and attendee CSV exports) decoupled from the EC2 filesystem with Block Public Access ON, Versioning ON, and presigned URL access (`R5`, `T4`).
-- **Optional M4 Bonus — AI Agent & Remote MCP (10 Marks):** If pursued after Core M3 completion, UniCircle will expose an authenticated remote MCP server over HTTPS providing **3+ scoped read/write tools** (e.g., list/search activities, register/cancel participation, publish/update activity) that invoke the **Application HTTP API exclusively**—never direct database access—enforcing per-user Bearer token authorization and strict input validation (technology and protocol details deferred to **`ADR-005`**).
+### Storage Split Justification
+- **Amazon EBS (Block Storage):** Stores stateful relational/transactional database files mounted into the database container so structured records survive container and EC2 instance restarts (`R4`, `T3`).
+- **Amazon S3 (Object Storage):** Stores unstructured binary objects (images/documents uploaded during Workflows 1–2) decoupled from the EC2 filesystem for durability, scalability, and clean backup/access control (`R4`, `T4`).
+- **Optional M4 Bonus — AI Agent & Remote MCP (10 Marks):** If pursued after Core M3 completion, UniCircle will expose an authenticated remote MCP server over HTTPS providing **3+ scoped read/write tools** (e.g., list/search activities, register/cancel participation, publish/update activity) that invoke the **Application HTTP API exclusively**—never direct database access—enforcing per-user Bearer token authorization and strict input validation (deferred to **`ADR-005`**).
 
 ---
 
 ## 4. Initial Cloud Architecture
 
-<!-- Issue #3 (@Omaral-Mukhtar): render docs/05-diagrams/aws-architecture-v1.png via cloud-diagrams skill -->
-![Initial Cloud Architecture](../05-diagrams/aws-architecture-v1.png)
+> Export the diagram from PlantUML as **PNG** (`plantuml -tpng docs/05-diagrams/architecture-initial.puml`) and verify it renders cleanly below.
 
-*Caption: High-level containerized deployment on AWS Academy Learner Lab EC2 inside a custom VPC (reverse proxy with HTTPS/TLS, application service, EBS-backed database container on an isolated internal network, and private Amazon S3 bucket accessed via `LabInstanceProfile`). Technology stack choices remain stack-agnostic until finalized in Week 12 ADRs (`docs/04-adr/`).*
+![Initial Cloud Architecture](../05-diagrams/architecture-initial.png)
 
-<!-- Issue #5 (@yomnaElmenawy): add concise multi-container Docker Compose & reproducible deployment summary -->
+*Caption: High-level containerized deployment on AWS Academy Learner Lab EC2 (reverse proxy with HTTPS/TLS, application service, EBS-backed database container, and Amazon S3 bucket accessed via `LabInstanceProfile`). Technology stack choices will be finalized in Week 12 ADRs (`docs/04-adr/`).*
 
 ---
 
 ## 5. Preliminary AWS Cost & Risk Table
 
-<!-- Issue #6 (@muhammedhanii): refine preliminary AWS Pricing Calculator estimates from docs/06-operations/COST_ESTIMATE.md -->
 | AWS Resource / Risk Item | Planned Configuration (Learner Lab Safe) | Estimated Cost / Impact | Mitigation & Guardrail |
 | :--- | :--- | :--- | :--- |
 | **EC2 Compute** | Single small instance (`t3.micro` / `t3.small`) in `us-east-1` | Low hourly credit usage | Stop instance between dev/test sessions; teardown after grading |
