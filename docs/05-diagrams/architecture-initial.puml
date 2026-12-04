@@ -1,0 +1,147 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 11
+skinparam nodesep 32
+skinparam ranksep 34
+skinparam roundcorner 8
+skinparam padding 5
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam node {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  FontColor #0F172A
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #2563EB
+  FontColor #0F172A
+}
+skinparam database {
+  BackgroundColor #F1F5F9
+  BorderColor #334155
+  FontColor #0F172A
+}
+skinparam storage {
+  BackgroundColor #FEF3C7
+  BorderColor #B45309
+  FontColor #0F172A
+}
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
+  FontColor #0F172A
+}
+
+title UniCircle — Initial AWS Cloud Architecture (CSE363 2-EC2 Bonus Topology)
+
+together {
+  actor "End User\n(Student / Organizer\nBrowser)" as endUser
+  actor "Cloud Operator\n(AWS CLI v2 / SSH\n<OPERATOR_IP>/32)" as operator
+  rectangle "Optional M4 Bonus AI Clients" as bonusClients #F5F3FF;line:6D28D9;line.dashed {
+    component "AI Agent" as aiAgent #FFFFFF;line:6D28D9;line.dashed
+    component "Claude Code / Codex\n(MCP Client)" as ideClient #FFFFFF;line:6D28D9;line.dashed
+  }
+}
+
+rectangle "AWS Cloud — Region: us-east-1 (Single AZ: us-east-1a | AWS Academy Learner Lab)" as awsCloud #F8FAFC;line:0F172A {
+
+  component "Internet Gateway\n(unicircle-igw)" as igw #E0F2FE;line:0284C7
+
+  rectangle "Custom VPC: unicircle-vpc (10.0.0.0/16 — R2: No NAT Gateway, No Elastic IPs)" as vpc #FFFFFF;line:1E3A8A {
+
+    rectangle "Public Subnet: unicircle-public-subnet (10.0.1.0/24)\nrtb-public: 10.0.0.0/16 -> local | 0.0.0.0/0 -> unicircle-igw" as pubSubnet #F0FDF4;line:15803D {
+
+      rectangle "Security Group: sg-app (Least Privilege)\nIn: 443/tcp, 80/tcp (0.0.0.0/0) | 22/tcp (<OPERATOR_IP>/32)\nOut: <DB_PORT>, 22 -> sg-db | 443 -> 0.0.0.0/0 | NO DB Port In" as sgApp #FEFCE8;line:CA8A04 {
+
+        node "EC2 #1: Public App Host (unicircle-app-ec2 — R1)\nAmazon Linux 2023 | t3.micro / t3.small (ADR TBD)\nEphemeral Public IPv4 (<EC2_PUBLIC_IP>, 4h Lab Reset) | 10.0.1.x\nIAM: LabInstanceProfile (LabRole, IMDSv2)" as ec2App {
+
+          rectangle "Docker Compose — Edge / App Network (edge_net)" as edgeNet #EFF6FF;line:2563EB {
+            component "Reverse Proxy\n(HTTPS/TLS — ADR TBD)" as proxy
+            component "Application Tier\n(Web UI + HTTP API — ADR TBD)" as appTier
+          }
+
+          rectangle "Isolated Docker Network (mcp_net — internal: true)\nNo Route to Private Subnet / DB Tier" as mcpNet #F5F3FF;line:6D28D9;line.dashed {
+            component "Optional M4 Bonus:\nRemote MCP Server (ADR-005)\nPer-User Bearer Auth — App API Only" as mcpSrv #FFFFFF;line:6D28D9;line.dashed
+          }
+
+          component "SSH Bastion Entry\n(22/tcp — On-Demand)" as sshBastion #F8FAFC;line:64748B;line.dashed
+        }
+      }
+    }
+
+    rectangle "Private Subnet: unicircle-private-subnet (10.0.2.0/24)\nrtb-private: 10.0.0.0/16 -> local ONLY (NO IGW / NO NAT)\nOptional: pl-63a5400a (S3) -> vpce-s3" as privSubnet #F8FAFC;line:475569 {
+
+      rectangle "Security Group: sg-db (SG-to-SG Isolation)\nIn ONLY from sg-app: <DB_PORT>/tcp + 22/tcp (Bastion)\nOut: Optional 443 -> S3 Prefix List | ZERO 0.0.0.0/0" as sgDb #FEF2F2;line:B91C1C {
+
+        node "EC2 #2: Private DB Host (unicircle-db-ec2 — R2 Bonus)\nAmazon Linux 2023 | t3.micro / t3.small (ADR TBD)\nNO Public IP | Private IPv4 Only (10.0.2.x)\nOffline Provisioning: Pre-Built Golden AMI / S3 Gateway" as ec2Db #F1F5F9;line:334155 {
+          database "Primary Database\n(Engine — ADR TBD)\nPrivate <DB_PORT>/tcp" as db
+        }
+      }
+
+      storage "EBS Data Volume (gp3)\nMounted on Private DB EC2\nPersistent DB State (R4, T3)" as ebs
+      component "Optional S3 Gateway\nVPC Endpoint (vpce-s3)\n$0/hr (Offline Pull / Backups)" as vpceS3 #FFFBEB;line:B45309;line.dashed
+    }
+  }
+
+  rectangle "AWS Managed Services (Authenticated via LabInstanceProfile — Zero Static Keys)" as awsServices #FFFBEB;line:B45309 {
+    storage "Amazon S3 Bucket (<S3_BUCKET>)\nPrivate, Block Public Access, SSE, Versioning\nPosters, Rulebooks (v1->v2), CVs, Presigned URLs (T4)" as s3
+    component "Amazon CloudWatch\nContainer/App Logs & EC2 Metrics\n(R8 Operations / Observability)" as cw #FFFFFF;line:B45309
+    storage "EBS Snapshots\nBackup & Restore Drill (R4, T5)" as ebsSnap
+  }
+}
+
+' 1. External Actors -> IGW
+endUser --> igw : 1. HTTPS (443) / HTTP (80)
+operator --> igw : 2a. SSH (22/tcp)\n<OPERATOR_IP>/32
+aiAgent --> igw : 5. HTTPS (443)\nPer-User Bearer
+ideClient --> igw : 5. HTTPS (443)\nPer-User Bearer
+
+' Ingress into Public EC2 (sg-app)
+igw --> proxy : 443/80 (sg-app)
+igw ..> sshBastion : 22/tcp (sg-app)
+
+' Internal Public EC2 container flows
+proxy --> appTier : Internal HTTP
+proxy ..> mcpSrv : /mcp (Optional M4)
+mcpSrv ..> appTier : App HTTP API Only\n(Never DB / Never sg-db)
+
+' 2b & 3. Public Subnet -> Private Subnet via SG-to-SG
+appTier -right-> db : 3. <DB_PORT>/tcp\n(sg-app -> sg-db,\nVPC local)
+sshBastion .right.> ec2Db : 2b. Bastion SSH (22/tcp)\n(sg-app -> sg-db)
+
+' Storage, Backup, Offline Provisioning & Observability
+db --> ebs : Volume Mount\n(/mnt/db-data)
+ebs ..> ebsSnap : 7a. Snapshot / Restore (T5)
+appTier --> s3 : 4a. S3 API (443)\nvia LabInstanceProfile
+endUser ..> s3 : 4b. Presigned HTTPS\n(Authorized Assets)
+db ..> vpceS3 : 6. Offline Pull\n(Optional $0)
+vpceS3 ..> s3 : S3 Prefix Route
+appTier ..> cw : 7b. Logs & Metrics (R8)
+
+' Explicit left-to-right ordering
+endUser -[hidden]right- operator
+operator -[hidden]right- bonusClients
+s3 -[hidden]right- cw
+cw -[hidden]right- ebsSnap
+vpceS3 -[hidden]right- ebs
+
+legend bottom
+  |= Boundary / Style |= Architectural Meaning |
+  | Solid Box / Arrow | Core CSE363 Infrastructure & Flows (R1 EC2, R2 VPC, R4 Storage, R8 Observability) |
+  | Dashed Purple Box / Arrow | Optional M4 Bonus: Remote MCP Server (internal: true net) + AI Agent / Claude / Codex |
+  | Dashed Amber Box | Optional $0/hr S3 Gateway VPC Endpoint (offline DB provisioning alongside Golden AMI) |
+  | Security Invariant 1 (T1/T6) | Database has NO public IP, NO IGW route, and sg-db accepts <DB_PORT>/tcp ONLY from sg-app |
+  | Security Invariant 2 (M4) | Remote MCP Server calls Application HTTP API exclusively — never DB or sg-db |
+  | Learner Lab Guardrails | us-east-1, LabInstanceProfile (no IAM creation), no NAT GW, no EIPs, ephemeral Public IP |
+endlegend
+@enduml
