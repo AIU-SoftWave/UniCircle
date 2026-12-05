@@ -35,10 +35,11 @@ Campus student families—spanning Sports, Job Fairs, Hackathons, and technical 
 2. The application enforces capacity limits and duplicate-registration checks, persists the registration transaction in the EBS-backed database, and stores any attached binary object in private S3.
 3. When a Student or Organizer requests a protected asset (poster, latest rulebook version, or attendee CSV export), the application verifies role/ownership authorization and returns a short-lived S3 presigned URL while keeping S3 Block Public Access enabled (`R5`, `T4`).
 
-### Storage Split Justification
-- **Amazon EBS (Block Storage):** Stores stateful relational/transactional database files mounted into the database container so structured records survive container and EC2 instance restarts (`R4`, `T3`).
-- **Amazon S3 (Object Storage):** Stores unstructured binary objects (images/documents uploaded during Workflows 1–2) decoupled from the EC2 filesystem for durability, scalability, and clean backup/access control (`R4`, `T4`).
-- **Optional M4 Bonus — AI Agent & Remote MCP (10 Marks):** If pursued after Core M3 completion, UniCircle will expose an authenticated remote MCP server over HTTPS providing **3+ scoped read/write tools** (e.g., list/search activities, register/cancel participation, publish/update activity) that invoke the **Application HTTP API exclusively**—never direct database access—enforcing per-user Bearer token authorization and strict input validation (deferred to **`ADR-005`**).
+### Storage Split & IAM Rationale
+- **Amazon EBS (Block Storage):** Stores UniCircle's relational database (users, student families, activities, registrations, and file metadata) on a dedicated `gp3` volume mounted at `/mnt/db-data`. This keeps data safe across container restarts and EC2 stop/start cycles, and supports backup and recovery through EBS snapshots and restore.
+- **Amazon S3 (Object Storage):** Stores uploaded files—event posters, updated hackathon rulebooks (`v1 → v2`), synthetic Job Fair CVs, and attendee CSV exports—separately from the EC2 filesystem in a private bucket. Block Public Access, Versioning, and Server-Side Encryption stay enabled, and authorized users upload or download files only through short-lived Presigned URLs.
+- **IAM (`LabInstanceProfile`):** Uses the pre-built AWS Academy `LabInstanceProfile` (`LabRole`) attached to EC2 so the application can access S3 and AWS services securely with zero hardcoded credentials and no custom IAM roles.
+- **AI Agent & MCP (Bonus):** After finishing the core project, UniCircle can add an authenticated remote MCP server over HTTPS with **3+ scoped tools** (such as listing or searching activities, registering or canceling attendance, and creating or updating activities). It will call only the Application HTTP API—never the database directly—using per-user Bearer token authentication and strict input validation (details deferred to `ADR-005`).
 
 ---
 
