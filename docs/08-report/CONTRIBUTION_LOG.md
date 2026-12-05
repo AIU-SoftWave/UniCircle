@@ -4,7 +4,34 @@
 
 | Member         | GitHub Handle    | Lead Area              | Task                                                                                                                                               |    Date    | Issue/PR | Commit/Evidence                |
 | :------------- | :--------------- | :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :--------: | :------- | :----------------------------- |
+| Ahmed Saleh | `@AbooSalh` | 1. Solution Architect / Researcher | Initialized Day-0 governance, drafted Proposal §§1–3 narrative & Optional M4 Bonus MCP intent, reviewed M1 PRs (#10–#14), and compiled/QA-verified final 2-page Milestone A Proposal PDF | 2026-12-05 | #2 / #9, #7 | `docs/00-proposal/PROPOSAL.md`, `dist/exports/PROPOSAL.pdf` |
 | Yomna Elmenawy | `@yomnaElmenawy` | 4. Docker & Deployment | Wrote Proposal §4.1 containerized deployment plan (2-EC2 Compose layout, MCP container, EBS persistence, image optimizations, single-EC2 fallback) | 2026-12-04 | #5 / #11 | `docs/00-proposal/PROPOSAL.md` |
-| Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Designed and rendered initial 2-EC2 AWS architecture diagram (`architecture-initial.puml` / `.png`) | 2026-12-04 | #3 | `docs/05-diagrams/architecture-initial.png` |
+| Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Designed and rendered initial 2-EC2 AWS architecture diagram (`architecture-initial.puml` / `.png`) | 2026-12-04 | #3 / #10 | `docs/05-diagrams/architecture-initial.png` |
 | Mohamed Abdelhady | `@Slim-Hady` | 3. Identity & Storage | Wrote Proposal §3 Storage Split & IAM Rationale (EBS, S3 versioning/presigned URLs, `LabInstanceProfile`) and reviewed initial AWS architecture diagram for IAM/EBS/S3 accuracy | 2026-12-05 | #4 / #12 | `docs/00-proposal/PROPOSAL.md` |
-| Mohamed Hany | `@muhammedhanii` | 5. Automation & Cost | Prepared M1 AWS estimates for both Learner Lab regions and the risk table with AI assistance. Updated Proposal §5. | 2026-12-05 | [#6](https://github.com/AIU-SoftWave/UniCircle/issues/6) | [AWS cost estimate](../06-operations/COST_ESTIMATE.md) |
+| Mohamed Hany | `@muhammedhanii` | 5. Automation & Cost | Prepared M1 AWS estimates for both Learner Lab regions and the risk table with AI assistance. Updated Proposal §5. | 2026-12-05 | #6 / #14 | [AWS cost estimate](../06-operations/COST_ESTIMATE.md) |
+
+---
+
+## Contribution Snapshot (2026-12-05T19:58:01Z)
+
+- **Branch:** `docs/07-compile-milestone-a-pdf` | **Scope:** Full Git history (`HEAD` at `18fe70a`, prior to Issue #7 PR)
+
+### Commits by Contributor
+
+| Contributor | Commits | Recent Commit Subjects (up to 3) |
+| --- | ---: | --- |
+| AbooSalh | 6 | docs(cost): move uploaded files into docs/ and update existing proposal and logs (#6); docs(proposal): keep Sections 4-6 and EBS/S3 template text untouched; docs(proposal): draft UniCircle narrative for Sections 1-3 |
+| yomnaElmenawy | 5 | docs(contribution): update contribution log format for clarity and consistency; docs(proposal): update containerized deployment plan with detailed service architecture and configuration; docs(proposal): remove redundant text regarding language and database engine selection |
+| Omar Mokhtar (`omar_Mokhtar`) | 3 | docs(diagrams): add bottom end-user actor for clean S3 presigned URL flow; add initial 2-EC2 AWS architecture diagram; Add issue reference to contribution log entry |
+| Slim-Hady | 2 | docs(proposal): add EBS/S3 storage split and IAM LabInstanceProfile rationale (#4); docs(proposal): WIP start issue #4 storage & IAM rationale and arch review |
+| Muhammed Hany | 1 | Add files via upload |
+
+### Merged Pull Requests (GitHub)
+
+| GitHub Handle | Merged PRs | Recent Merged PRs (up to 3) |
+| --- | ---: | --- |
+| `@AbooSalh` | 2 | #9 docs(proposal): draft UniCircle narrative for Sections 1-3; #8 docs(agents): enforce native GitHub issue dependencies (`blocked_by`) |
+| `@Omaral-Mukhtar` | 1 | #10 add initial 2-EC2 AWS architecture diagram |
+| `@Slim-Hady` | 1 | #12 docs(proposal): add EBS vs. S3 storage split & IAM LabInstanceProfile rationale (#4) |
+| `@muhammedhanii` | 1 | #14 docs(cost): add preliminary AWS cost estimate and update Proposal §5 |
+| `@yomnaElmenawy` | 1 | #11 docs(proposal): add Docker Compose deployment plan (#5) |
