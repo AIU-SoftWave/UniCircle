@@ -78,14 +78,18 @@ The exact language, database engine and reverse proxy will be chosen in our Week
 ---
 ## 5. Preliminary AWS Cost & Risk Table
 
-| AWS Resource / Risk Item | Planned Configuration (Learner Lab Safe) | Estimated Cost / Impact | Mitigation & Guardrail |
+[Estimated] 80 runtime hours per host and 1.5 months of storage, in either `us-east-1` or `us-west-2`. See the [detailed estimate and AWS Pricing Calculator link](../06-operations/COST_ESTIMATE.md).
+
+| Item | Configuration / trigger | Estimate or impact | Guardrail / mitigation |
 | :--- | :--- | :--- | :--- |
-| **EC2 Compute** | Single small instance (`t3.micro` / `t3.small`) in `us-east-1` | Low hourly credit usage | Stop instance between dev/test sessions; teardown after grading |
-| **EBS Volume** | Single gp3 volume (e.g., 8–20 GB) for OS + DB persistence | Minimal monthly credit | Reuse volume; delete unattached volumes on teardown |
-| **S3 Bucket** | Single private bucket in `us-east-1` with synthetic files only | Pennies / negligible | Enforce small file size limits; empty bucket on teardown |
-| **Networking / EIPs** | Custom VPC (public + private subnet, no NAT GW), strict Security Groups | $0 extra networking | **No NAT Gateway**, **no unassociated Elastic IPs** |
-| **4-Hour Lab Session Reset** | Temporary AWS STS session credentials expire every ~4h | Operational interruption | Use `LabInstanceProfile` on EC2; never hardcode STS keys; document restart recovery |
+| **EC2 + public IPv4** | `t3.small` app + private `t3.micro` DB | $2.90 total, about $0.15 per 4-hour session | Stop hosts after work. Use T3 Standard credits. |
+| **EBS gp3 + snapshots** | 2 × 8 GiB root + 10 GiB data | $3.91 including DB snapshots | Delete temporary restore volumes and remove any unattached project volumes at teardown. |
+| **S3 Standard** | One private versioned bucket | $0.08 for storage and requests | Keep the versioned bucket private. Remove all versions and delete markers at teardown. |
+| **Hidden charges** | NAT Gateway and Elastic IPs | $0 with neither provisioned | Provision no NAT Gateway or Elastic IPs. Audit both allowed regions at teardown. |
+| **4-hour lab reset** | Session end or EC2 stop/start | Downtime, stale public IPv4 and expired CLI credentials | Verify Compose health after start, refresh the app IPv4/DNS and renew temporary local CLI credentials. |
 | **Secret Exposure Risk** | Public GitHub repository | High security impact | `.gitignore`, `gitleaks` CI check, synthetic data only, redacted evidence |
+
+**Total [estimated]: $6.88 for 2 EC2 hosts or $5.09 for the single-EC2 fallback, before optional CloudWatch Logs.**
 
 ---
 
