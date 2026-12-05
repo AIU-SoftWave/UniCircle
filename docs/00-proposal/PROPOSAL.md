@@ -23,9 +23,9 @@ Campus student families (Sports, Job Fairs, Hackathons, tech/cultural clubs) cur
 
 ## 4. Initial Cloud Architecture & Containerized Deployment
 
-<p align="center"><img src="../05-diagrams/architecture-initial.png" alt="Initial Cloud Architecture" style="max-height: 98mm;" /></p>
+<p align="center"><a href="https://github.com/AIU-SoftWave/UniCircle/blob/main/docs/05-diagrams/architecture-initial.png" style="border-bottom: none;"><img src="../05-diagrams/architecture-initial.png" alt="Initial Cloud Architecture" style="max-height: 98mm;" /></a></p>
 
-*Figure 1: 2-EC2 AWS Academy Learner Lab topology (custom VPC, public App EC2 + private DB EC2, EBS `/mnt/db-data`, private S3 via `LabInstanceProfile`, and optional `/mcp` container). Exact language, DB engine, and reverse proxy are deferred to Week 12 ADRs (`docs/04-adr/`).*
+*Figure 1: 2-EC2 AWS Academy Learner Lab topology (custom VPC, public App EC2 + private DB EC2, EBS `/mnt/db-data`, private S3 via `LabInstanceProfile`, and optional `/mcp` container; [open full-resolution PNG on GitHub](https://github.com/AIU-SoftWave/UniCircle/blob/main/docs/05-diagrams/architecture-initial.png)). Exact language, DB engine, and reverse proxy are deferred to Week 12 ADRs (`docs/04-adr/`).*
 
 ### 4.1 Containerized Deployment Plan (Docker & Compose)
 
