@@ -1,0 +1,204 @@
+/* ==========================================================================
+   AIU · CSE363 Cloud Computing — Compact 1–2 Page Proposal Stylesheet
+   Engine: WeasyPrint (via Pandoc --pdf-engine=weasyprint)
+   ========================================================================== */
+
+:root {
+  --aiu-navy: #1E3A8A;
+  --aiu-navy-dark: #172554;
+  --aiu-crimson: #B91C1C;
+  --ink-primary: #1E293B;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+  --surface-subtle: #F8FAFC;
+  --surface-code: #F1F5F9;
+  --border-light: #CBD5E1;
+  --border-subtle: #E2E8F0;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm 13mm 12mm 13mm;
+
+  @top-left {
+    content: "AIU · CSE363 Cloud Computing";
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: 7.5pt;
+    font-weight: 600;
+    color: #475569;
+    border-bottom: 0.5pt solid #CBD5E1;
+    padding-bottom: 1.5mm;
+    margin-bottom: 2mm;
+    vertical-align: bottom;
+  }
+
+  @top-right {
+    content: string(doc-title);
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #64748B;
+    border-bottom: 0.5pt solid #CBD5E1;
+    padding-bottom: 1.5mm;
+    margin-bottom: 2mm;
+    vertical-align: bottom;
+  }
+
+  @bottom-left {
+    content: "Alamein International University · AIU-SoftWave";
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #64748B;
+    border-top: 0.5pt solid #E2E8F0;
+    padding-top: 1.5mm;
+    margin-top: 2mm;
+    vertical-align: top;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Inter", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: 7.5pt;
+    font-weight: 600;
+    color: #1E3A8A;
+    border-top: 0.5pt solid #E2E8F0;
+    padding-top: 1.5mm;
+    margin-top: 2mm;
+    vertical-align: top;
+  }
+}
+
+@page :first {
+  @top-left { content: none; border-bottom: none; }
+  @top-right { content: none; border-bottom: none; }
+}
+
+html {
+  font-size: 8.1pt;
+}
+
+body {
+  font-family: "Inter", "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+  color: var(--ink-primary);
+  line-height: 1.3;
+  margin: 0;
+  padding: 0;
+  orphans: 2;
+  widows: 2;
+}
+
+h1, h2, h3, h4 {
+  font-weight: 700;
+  line-height: 1.18;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+h1 {
+  string-set: doc-title content();
+  font-size: 13.5pt;
+  color: var(--aiu-navy);
+  margin: 0 0 0.3em 0;
+  padding-bottom: 0.18em;
+  border-bottom: 1.8pt solid var(--aiu-crimson);
+}
+
+h2 {
+  font-size: 10pt;
+  color: var(--aiu-navy);
+  margin: 0.65em 0 0.28em 0;
+  padding-bottom: 0.12em;
+  border-bottom: 0.6pt solid var(--border-light);
+}
+
+h3 {
+  font-size: 8.8pt;
+  color: var(--aiu-navy-dark);
+  margin: 0.45em 0 0.2em 0;
+}
+
+p {
+  margin: 0 0 0.38em 0;
+  text-align: left;
+}
+
+a {
+  color: var(--aiu-navy);
+  text-decoration: none;
+  border-bottom: 0.4pt solid #93C5FD;
+}
+
+ul, ol {
+  margin: 0.12em 0 0.4em 0;
+  padding-left: 1.3em;
+}
+
+li {
+  margin-bottom: 0.16em;
+}
+
+strong {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+hr {
+  border: none;
+  border-top: 0.6pt solid var(--border-light);
+  margin: 0.5em 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.35em 0 0.45em 0;
+  font-size: 7.6pt;
+  line-height: 1.24;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+thead { display: table-header-group; }
+
+tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+th {
+  background-color: var(--aiu-navy);
+  color: #FFFFFF;
+  font-weight: 600;
+  text-align: left;
+  padding: 3pt 5pt;
+  border: 0.5pt solid var(--aiu-navy);
+}
+
+td {
+  padding: 2.6pt 5pt;
+  border: 0.5pt solid var(--border-light);
+  vertical-align: top;
+}
+
+tbody tr:nth-child(even) {
+  background-color: var(--surface-subtle);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.25em auto;
+  border: 0.5pt solid var(--border-subtle);
+  border-radius: 2pt;
+  padding: 2pt;
+  background: #FFFFFF;
+}
+
+code {
+  font-family: "JetBrains Mono", "Liberation Mono", "DejaVu Sans Mono", monospace;
+  font-size: 7.4pt;
+  background-color: var(--surface-code);
+  color: #0F172A;
+  padding: 0.5pt 2.5pt;
+  border-radius: 2pt;
+}
