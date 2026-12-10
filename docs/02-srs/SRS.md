@@ -52,7 +52,7 @@ All application accounts, activities, uploaded files, and test
 records use synthetic data only. No real student personal
 information is permitted.
 
-![UniCircle System Architecture](https://github.com/AIU-SoftWave/UniCircle/raw/refs/heads/docs/srs-specification/docs/05-diagrams/architecture-initial.png)
+![UniCircle System Architecture](https://raw.githubusercontent.com/AIU-SoftWave/UniCircle/main/docs/05-diagrams/architecture-initial.png)
 ---
 
 ## 2. Functional Requirements (`FR-01`..`FR-N`)
