@@ -1,0 +1,330 @@
+# Software Requirements Specification (SRS) — UniCircle (Student Activity Hub)
+
+- **Course:** AIU CSE363 Cloud Computing
+- **Version:** `0.1-draft`
+- **Owner:** Area 2 (`@Omaral-Mukhtar`) & Area 1 (`@AbooSalh`)
+- **Upstream References:** `docs/01-brd/BRD.md`, `docs/04-adr/`
+
+---
+
+## 1. System Overview
+UniCircle (Student Activity Hub) is a centralized, HTTPS-accessible
+cloud web application hosted on AWS Academy Learner Lab. It provides
+a platform for university students to discover activities, register
+or cancel participation, and access authorized documents. Family
+Organizers and Admins can create and manage activities, control seat
+capacity, upload versioned posters and rulebooks, and export attendee
+rosters.
+
+The system consists of the following logical components:
+
+- **Web UI:** Provides interfaces for Students and Family Organizers
+  to interact with the platform over HTTPS.
+
+- **Backend API:** Handles user requests, validates input and
+  permissions, enforces registration and capacity rules, manages
+  activity data, and provides secure file access.
+
+- **Relational Database:** Stores structured application data,
+  including users, student families, activities, registrations,
+  and attachment metadata. Database data is persisted on an
+  EBS-backed storage volume.
+
+- **Object Storage:** Amazon S3 stores binary files such as activity
+  posters, versioned rulebooks, synthetic CVs, and attendee CSV
+  exports. The bucket remains private, and authorized file access
+  uses short-lived presigned URLs.
+
+- **Reverse Proxy:** Acts as the public HTTPS entry point and routes
+  incoming web and API requests to the application.
+
+- **Optional MCP Server:** Reserved for the M4 bonus milestone.
+  It communicates with the Backend API through HTTP endpoints and
+  does not access the database directly.
+
+The application is planned as a containerized multi-tier deployment
+using Docker Compose. The primary design separates the public
+application tier from the private database tier, with a single-EC2
+deployment available as a fallback when required by Learner Lab
+constraints.
+
+All application accounts, activities, uploaded files, and test
+records use synthetic data only. No real student personal
+information is permitted.
+
+![UniCircle System Architecture](https://github.com/AIU-SoftWave/UniCircle/raw/refs/heads/docs/srs-specification/docs/05-diagrams/architecture-initial.png)
+---
+
+## 2. Functional Requirements (`FR-01`..`FR-N`)
+
+| Req ID | Title | Description | Actor(s) | Priority | Linked Workflow |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| **FR-01** | Activity Posting | The system shall allow an authorized Organizer to create and publish a new activity by providing its required details. | Organizer | Must | Workflow 1 |
+| **FR-02** | Activity Capacity Management | The system shall allow an Organizer to define and manage the maximum number of students who can register for an activity. | Organizer | Must | Workflow 1 |
+| **FR-03** | Versioned Poster and Rulebook Upload | The system shall allow an Organizer to upload activity posters and rulebooks and maintain separate versions when these files are updated. | Organizer | Must | Workflow 1 |
+| **FR-04** | Student Activity Discovery | The system shall allow authenticated Students to browse published activities, view their details, and filter them by student family or schedule.| Student | Must | Workflow 2 |
+| **FR-05** | Health Endpoint | The system shall expose a lightweight `/health` endpoint reporting service readiness. | System / Proxy | Must | Operations |
+| **FR-06** | Student Registration | The system shall allow a Student to register for an activity only when available capacity remains, atomically enforce the seat limit, and prevent duplicate registrations. | Student | Must | Workflow 2 |
+| **FR-07** | Registration Cancellation | The system shall allow a Student to cancel an existing registration for an activity. | Student | Must | Workflow 2 |
+| **FR-08** | Synthetic CV Upload | The system shall allow a Student to upload a synthetic CV file and associate it with the Student's account. | Student | Must | Workflow 2 |
+| **FR-09** | Short-Lived S3 Presigned URLs | The system shall provide authorized users with short-lived Amazon S3 presigned URLs for secure file uploads and downloads. Expired or unauthorized access shall be rejected. | Student / Organizer / System | Must | Workflow 1 / 2 |
+| **FR-10** | Attendee Roster Export | The system shall allow an authorized Organizer / Admin to generate an attendee roster as a CSV file, store it in private Amazon S3, and obtain a short-lived presigned download URL. | Organizer / Admin | Must | Workflow 1 |
+| **FR-11** | Activity Update and Archiving | The system shall allow an authorized Organizer / Admin to update or archive activities belonging to student families they manage. | Organizer / Admin | Must | Workflow 1 |
+
+
+
+
+---
+
+## 3. Non-Functional Requirements (Mapped to CSE363 `R1`–`R8`)
+
+| NFR ID | CSE363 Req | Category | Specification & Target |
+| :--- | :---: | :--- | :--- |
+| **NFR-01** | `R1` | Usability & Functionality | End-to-end web workflows responsive and usable with synthetic seed data |
+| **NFR-02** | `R2` | Containerization | Reproducible multi-service container build & single-command local Compose startup |
+| **NFR-03** | `R3` | Cloud Hosting | Deployed on AWS EC2 (`us-east-1`/`us-west-2`) using `LabInstanceProfile` |
+| **NFR-04** | `R4` | Data Durability | Database persisted on EBS volume; binary assets stored in Amazon S3 |
+| **NFR-05** | `R5` | Security & TLS | Public traffic served via reverse proxy over HTTPS; DB/internal ports private; zero committed secrets |
+| **NFR-06** | `R6` | Observability & Resilience | Container healthchecks, accessible logs, and verified recovery from simulated failure (`T8`) |
+| **NFR-07** | `R7` | Cost & Lifecycle | Zero paid networking extras (no NAT GW/unused EIPs) and verified teardown procedure |
+| **NFR-08** | `R8` | Maintainability & Docs | Complete ADRs, PNG diagrams, runbooks, verification logs, and contribution/AI records |
+
+---
+
+## 4. Data & Storage Model (EBS vs. S3)
+
+### 4.1 Structured Entities (Persisted on EBS-Backed Database)
+
+The following is the proposed logical relational schema. Structured
+records and attachment metadata are persisted in the EBS-backed
+database, while binary file contents are stored in private Amazon S3.
+
+| Entity | Key Attributes | Relationships |
+| :--- | :--- | :--- |
+| **users** | `id (PK)`, `email (UNIQUE, synthetic)`, `role`, `created_at`, `updated_at` | A user can organize activities, register as a student, and upload attachments according to their role. |
+| **student_families** | `id (PK)`, `name`, `category`, `created_at`, `updated_at` | One student family can have multiple activities. |
+| **activities** | `id (PK)`, `student_family_id (FK)`, `organizer_id (FK → users.id)`, `title`, `starts_at`, `ends_at`, `venue`, `seat_capacity`, `status`, `created_at`, `updated_at` | Each activity belongs to one student family and one organizer. An activity can have multiple registrations and attachments. |
+| **registrations** | `id (PK)`, `activity_id (FK → activities.id)`, `student_id (FK → users.id)`, `status`, `registered_at`, `cancelled_at` | Each registration belongs to one student and one activity. A unique constraint on `(activity_id, student_id)` prevents duplicate registration records. |
+| **attachments** | `id (PK)`, `uploaded_by (FK → users.id)`, `activity_id (FK, nullable)`, `registration_id (FK, nullable)`, `file_type`, `s3_object_key`, `s3_version_id`, `original_filename`, `content_type`, `size_bytes`, `created_at` | Each attachment records its uploader and may be associated with an activity or registration. The binary file is stored in S3. |
+
+### 4.2 Object Storage Layout (Amazon S3)
+
+The proposed object storage configuration uses a single private
+Amazon S3 bucket for binary files.
+
+- **Bucket Naming Convention:** Use a deployment-specific name
+  following the proposed pattern
+  `unicircle-<environment>-<account-id>-<region>`.
+  No personal or real student information shall appear in the
+  bucket name or object keys.
+
+- **Key Prefix Structure:**
+  - `activities/<activity-id>/posters/<uuid>.<ext>`
+  - `activities/<activity-id>/rulebooks/<uuid>.<ext>`
+  - `users/<user-id>/cvs/<uuid>.<ext>`
+  - `activities/<activity-id>/rosters/<uuid>.csv`
+
+- **Stored Objects:** Activity posters, versioned rulebooks,
+  synthetic CV files, and generated attendee roster CSV exports.
+
+- **Security:** S3 Block Public Access shall be enabled.
+  Bucket versioning and default server-side encryption shall
+  be enabled. The application shall access S3 using the
+  EC2 `LabInstanceProfile`, without static AWS access keys.
+
+- **Access Control:** The backend shall verify user permissions
+  before issuing short-lived HTTPS presigned URLs for uploads
+  or downloads. The S3 bucket shall not be publicly accessible.
+
+- **Validation Rules:** The proposed file-type allowlist is
+  PNG/JPEG for posters, PDF for rulebooks and CVs, and CSV
+  for generated attendee exports. The application shall
+  validate file content type and size before accepting uploads.
+  The exact maximum file size and presigned URL lifetime
+  remain configurable and require team confirmation.
+
+---
+
+## 5. Interface & API Contracts
+
+
+The following table defines the proposed stack-agnostic REST API
+contracts for the UniCircle core workflows.
+
+All API endpoints require an authenticated synthetic user except
+`GET /health`. The backend shall validate user roles and resource
+ownership before allowing protected operations.
+
+| Method | Path | Auth Required | Purpose | Success / Error Codes |
+| :--- | :--- | :---: | :--- | :--- |
+| `GET` | `/health` | No | Report application service readiness. | `200`, `503` |
+| `POST` | `/api/activities` | Yes - Organizer/Admin | Create and publish an activity with its family, title, schedule, venue, and seat capacity. | `201`, `400`, `401`, `403` |
+| `GET` | `/api/activities` | Yes | Browse published activities and filter by student family or schedule. | `200`, `401`, `403` |
+| `GET` | `/api/activities/{activityId}` | Yes | Retrieve activity details and current registration capacity. | `200`, `401`, `403`, `404` |
+| `PATCH` | `/api/activities/{activityId}` | Yes - Organizer/Admin | Update or archive an activity owned by the organizer. | `200`, `400`, `401`, `403`, `404` |
+| `POST` | `/api/activities/{activityId}/registrations` | Yes - Student | Register the authenticated student while atomically checking capacity and preventing duplicates. | `201`, `401`, `403`, `404`, `409` |
+| `DELETE` | `/api/registrations/{registrationId}` | Yes - Student | Cancel an existing registration owned by the authenticated student. | `204`, `401`, `403`, `404` |
+| `POST` | `/api/activities/{activityId}/attachments/upload-url` | Yes - Organizer/Admin | Request a short-lived S3 upload URL for a poster or versioned rulebook. | `201`, `400`, `401`, `403`, `404` |
+| `POST` | `/api/users/me/cv/upload-url` | Yes - Student | Request a short-lived S3 upload URL for a synthetic CV. | `201`, `400`, `401`, `403` |
+| `GET` | `/api/activities/{activityId}/attachments/{attachmentId}/download-url` | Yes | Request an authorized short-lived download URL for an activity poster or rulebook. | `200`, `401`, `403`, `404` |
+| `POST` | `/api/activities/{activityId}/roster-exports` | Yes - Organizer/Admin | Generate an attendee CSV in private S3 and return a short-lived download URL. | `201`, `401`, `403`, `404` |
+
+### 5.1 Example Request and Response Contracts
+
+**Create Activity**
+
+`POST /api/activities`
+
+Request:
+```json
+{
+  "student_family_id": "family-001",
+  "title": "Synthetic Hackathon Event",
+  "schedule": {
+    "starts_at": "2026-12-20T09:00:00Z",
+    "ends_at": "2026-12-20T17:00:00Z"
+  },
+  "venue": "Campus Hall A",
+  "seat_capacity": 100
+}
+```
+
+Successful response (`201`):
+```json
+{
+  "id": "activity-001",
+  "title": "Synthetic Hackathon Event",
+  "seat_capacity": 100,
+  "registered_count": 0,
+  "status": "published"
+}
+```
+
+**Student Registration**
+
+`POST /api/activities/{activityId}/registrations`
+
+Request:
+```json
+{}
+```
+
+Successful response (`201`):
+```json
+{
+  "registration_id": "registration-001",
+  "activity_id": "activity-001",
+  "status": "registered"
+}
+```
+
+A full activity or duplicate registration shall return `409 Conflict`.
+
+**Request S3 Upload URL**
+
+`POST /api/activities/{activityId}/attachments/upload-url`
+
+Request:
+```json
+{
+  "kind": "rulebook",
+  "file_name": "rulebook-v2.pdf",
+  "content_type": "application/pdf",
+  "size_bytes": 204800
+}
+```
+
+Successful response (`201`):
+```json
+{
+  "attachment_id": "attachment-001",
+  "object_key": "activities/activity-001/rulebooks/example.pdf",
+  "upload_url": "<short-lived-presigned-url>",
+  "expires_at": "<expiry-timestamp>"
+}
+```
+
+The client uploads the binary file directly to the returned
+presigned S3 URL. The backend remains responsible for authorization
+and attachment metadata.
+
+### 5.2 Authentication and Authorization
+
+- All `/api/...` endpoints require an authenticated synthetic user.
+- Students may discover activities, register, cancel their own
+  registrations, and upload their own synthetic CVs.
+- Family Organizers / Admins may manage activities belonging to
+  their managed student families and export attendee rosters.
+- The backend shall enforce role-based access control and resource
+  ownership on every protected operation.
+- The exact authentication header and token/session mechanism
+  shall be finalized by the team.
+
+### 5.3 Standard Error Response
+
+API errors shall use a consistent JSON structure:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The supplied request is invalid."
+  }
+}
+```
+
+The API shall use appropriate HTTP status codes, including:
+
+- `400` — Invalid request or validation failure.
+- `401` — Authentication required or invalid.
+- `403` — Authenticated user is not authorized.
+- `404` — Requested resource does not exist.
+- `409` — Registration conflict or activity capacity reached.
+- `413` — Uploaded file exceeds the permitted size.
+- `415` — Unsupported file type.
+- `500` — Internal server error.
+- `503` — Service unavailable.
+
+
+---
+
+## 6. Optional Bonus: MCP Tool Contracts (Deferred to `ADR-005`)
+
+> **Status:** Deferred until Core (`M3`) is stable and `ADR-005` is approved.
+
+Mandatory architectural constraints for any M4 MCP tools:
+1. **Per-User Bearer Token Auth:** Every tool call carries a per-user Bearer token validated against the backend identity/role model.
+2. **Backend HTTP API Only:** MCP server communicates solely with the HTTP API endpoints in Section 5—**zero direct database connections**.
+3. **Untrusted Input/Output Handling:** Strict schema validation on inputs; treat external/tool outputs as untrusted data to defend against prompt injection.
+
+| Tool Name (TBD in `ADR-005`) | Mapped HTTP Endpoint | Required Role | Mutating? |
+| :--- | :--- | :--- | :---: |
+| *[TBD]* | *[TBD]* | *[TBD]* | *[Yes/No]* |
+
+---
+
+## 7. Requirements Traceability Matrix
+
+
+| Req ID | CSE363 Core / Bonus | ADR Reference | Implementation Module / PR | Verification Test (`T1`–`T8`) |
+| :--- | :---: | :--- | :--- | :---: |
+| `FR-01` | `R1` | TBD | TBD | `T1` |
+| `FR-02` | `R1` | TBD | TBD | `T1` |
+| `FR-03` | `R1`, `R4` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
+| `FR-04` | `R1` | TBD | TBD | `T2` |
+| `FR-05` | `R6` | `ADR-000` (Proposed) | TBD | `T2`, `T6` |
+| `FR-06` | `R1` | TBD | TBD | `T2` |
+| `FR-07` | `R1` | TBD | TBD | `T2` |
+| `FR-08` | `R1`, `R4` | `ADR-002` (Proposed) | TBD | `T2`, `T4` |
+| `FR-09` | `R4`, `R5` | `ADR-002` (Proposed) | TBD | `T4`, `T5` |
+| `FR-10` | `R1`, `R4`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4`, `T5` |
+| `FR-11` | `R1` | TBD | TBD | `T1` |
+| `NFR-01` | `R1` | TBD | TBD | `T1`, `T2` |
+| `NFR-02` | `R2` | `ADR-000` (Proposed) | TBD | `T2` |
+| `NFR-03` | `R3` | `ADR-001` (Proposed) | TBD | `T3` |
+| `NFR-04` | `R4` | `ADR-002` (Proposed) | TBD | `T3`, `T4`, `T8` |
+| `NFR-05` | `R5` | TBD | TBD | `T5` |
+| `NFR-06` | `R6` | TBD | TBD | `T6`, `T8` |
+| `NFR-07` | `R7` | TBD | TBD | `T7` |
+| `NFR-08` | `R8` | TBD | TBD | TBD - No dedicated test identified |
+| `Bonus` | `M4` | `ADR-005` (Deferred) | TBD | `M4 Bonus Test` |
