@@ -80,16 +80,17 @@ information is permitted.
 
 ## 3. Non-Functional Requirements (Mapped to CSE363 `R1`–`R8`)
 
+
 | NFR ID | CSE363 Req | Category | Specification & Target |
 | :--- | :---: | :--- | :--- |
-| **NFR-01** | `R1` | Usability & Functionality | End-to-end web workflows responsive and usable with synthetic seed data |
-| **NFR-02** | `R2` | Containerization | Reproducible multi-service container build & single-command local Compose startup |
-| **NFR-03** | `R3` | Cloud Hosting | Deployed on AWS EC2 (`us-east-1`/`us-west-2`) using `LabInstanceProfile` |
-| **NFR-04** | `R4` | Data Durability | Database persisted on EBS volume; binary assets stored in Amazon S3 |
-| **NFR-05** | `R5` | Security & TLS | Public traffic served via reverse proxy over HTTPS; DB/internal ports private; zero committed secrets |
-| **NFR-06** | `R6` | Observability & Resilience | Container healthchecks, accessible logs, and verified recovery from simulated failure (`T8`) |
-| **NFR-07** | `R7` | Cost & Lifecycle | Zero paid networking extras (no NAT GW/unused EIPs) and verified teardown procedure |
-| **NFR-08** | `R8` | Maintainability & Docs | Complete ADRs, PNG diagrams, runbooks, verification logs, and contribution/AI records |
+| **NFR-01** | `R1` | VPC & Network Isolation | The system shall be deployed inside a custom VPC with separate public application and private database subnets. The database shall not be publicly accessible. |
+| **NFR-02** | `R2` | Containerized Multi-Tier App on EC2 | The application shall run as a containerized multi-tier stack on AWS EC2 and support reproducible local and cloud deployment. |
+| **NFR-03** | `R3` | Security Groups & Least Privilege | Security groups shall restrict traffic to required sources and ports. Database inbound access shall be permitted only from the application security group, following least-privilege principles. |
+| **NFR-04** | `R4` | Persistence & Backup/Restore | Relational database files shall persist on a dedicated EBS volume mounted at `/mnt/db-data`. Backup and snapshot/restore procedures shall be verified. |
+| **NFR-05** | `R5` | Object Storage Integration | Binary assets shall be stored in a private, versioned, server-side-encrypted S3 bucket. Application access shall use `LabInstanceProfile` credentials and short-lived presigned URLs, without static AWS keys. |
+| **NFR-06** | `R6` | Monitoring, Logging & Observability | The application shall expose `/health`, provide accessible structured logs and health checks, and demonstrate recovery from a simulated failure. |
+| **NFR-07** | `R7` | Cloud Automation CLI Scripting | AWS CLI v2 automation shall demonstrate at least three operations across at least two AWS services, with verification evidence. |
+| **NFR-08** | `R8` | Cleanup / Teardown & Cost Hygiene | The project shall provide a verified teardown procedure, avoid NAT Gateway and unassociated Elastic IP charges, and keep estimated project spend within the $10 budget. |
 
 ---
 
