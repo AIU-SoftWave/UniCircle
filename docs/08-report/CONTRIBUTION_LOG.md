@@ -10,7 +10,7 @@
 | Mohamed Abdelhady | `@Slim-Hady` | 3. Identity & Storage | Wrote Proposal §3 Storage Split & IAM Rationale (EBS, S3 versioning/presigned URLs, `LabInstanceProfile`) and reviewed initial AWS architecture diagram for IAM/EBS/S3 accuracy | 2026-12-05 | #4 / #12 | `docs/00-proposal/PROPOSAL.md` |
 | Mohamed Abdelhady | `@Slim-Hady` | 3. Identity & Storage | Authored ADR-002 (EBS `/mnt/db-data` vs private versioned S3) and `IAM_MATRIX.md` for Academy `LabInstanceProfile` / `LabRole` | 2026-12-10 | #20 | `docs/04-adr/ADR-002-storage-ebs-vs-s3.md`, `docs/03-architecture/IAM_MATRIX.md` |
 | Mohamed Hany | `@muhammedhanii` | 5. Automation & Cost | Prepared M1 AWS estimates for both Learner Lab regions and the risk table with AI assistance. Updated Proposal §5. | 2026-12-05 | #6 / #14 | [AWS cost estimate](../06-operations/COST_ESTIMATE.md) |
-| Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Authored `VPC_NETWORKING.md` (custom VPC/CIDRs, route tables, `sg-app`/`sg-db` matrices, offline private-subnet provisioning, 4h lab IP refresh runbook, and planned `T6` isolation test matrix) | 2026-12-10 | TBD | `docs/03-architecture/VPC_NETWORKING.md` |
+| Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Authored `VPC_NETWORKING.md` (custom VPC/CIDRs, route tables, `sg-app`/`sg-db` matrices, offline private-subnet provisioning, 4h lab IP refresh runbook, and planned `T6` isolation test matrix) | 2026-12-10 | #19 / #33 | `docs/03-architecture/VPC_NETWORKING.md` |
 
 ---
 

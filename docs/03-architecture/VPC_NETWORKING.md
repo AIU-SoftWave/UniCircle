@@ -149,9 +149,10 @@ AWS Security Groups are **stateful** (return traffic for any allowed inbound/out
 | :--- | :--- | :--- | :--- |
 | **App-to-DB Traffic** | `TCP / <DB_PORT>` | **`sg-db`** *(SG-to-SG)* | Permits Application container queries to the Private DB EC2 over private VPC routing. |
 | **Bastion SSH Jump** | `TCP / 22` | **`sg-db`** *(SG-to-SG)* | Permits two-hop `ssh -J` administrative sessions to `unicircle-db-ec2` when required. |
-| **AWS APIs & Updates** | `TCP / 443` | `0.0.0.0/0` | Outbound HTTPS for Amazon S3 API (`LabInstanceProfile`), CloudWatch (`R8`), container registry pulls, and OS security updates. |
+| **AWS APIs & Updates** | `TCP / 443` | `0.0.0.0/0` | Outbound HTTPS for Amazon S3 API (`LabInstanceProfile`), CloudWatch (`R8`), container registry pulls, ACME directory/certificate issuance, and OS security updates. |
+| **VPC DNS Resolution** | `UDP/TCP / 53` | `10.0.0.2/32` | AWS VPC Route 53 Resolver for resolving S3, CloudWatch, container registries, and ACME endpoints. |
 
-*(Note: Restricting outbound traffic on `sg-app` to the explicit rules above—rather than leaving the default `All traffic -> 0.0.0.0/0` rule—tightens egress posture; if TLS ACME/OS mirror resolution requires outbound `53/udp` to VPC DNS `10.0.0.2/32` or `80/tcp` for specific package mirrors during bootstrap, scope those narrowly and document in `infra/vpc/`.)*
+*(Note: Restricting outbound traffic on `sg-app` to the explicit rules above—rather than leaving the default `All traffic -> 0.0.0.0/0` rule—tightens egress posture. ACME HTTP-01 challenge validation arrives **inbound** on `80/tcp`, whereas outbound ACME registration/issuance uses `443/tcp` plus VPC DNS `53`. Optionally allow `UDP / 123 -> 169.254.169.123/32` (Amazon Time Sync Service) for AWS SigV4 clock accuracy, and scope outbound `80/tcp` narrowly only if a specific OS package mirror requires HTTP during bootstrap, documented in `infra/vpc/`.)*
 
 ### 4.2 `sg-db` — Private DB EC2 (`unicircle-db-ec2`)
 
@@ -165,6 +166,7 @@ AWS Security Groups are **stateful** (return traffic for any allowed inbound/out
 | Rule | Protocol / Port | Destination | Purpose & Security Rationale |
 | :--- | :--- | :--- | :--- |
 | **Offline S3 Gateway** *(Optional)* | `TCP / 443` | **`pl-63a5400a`** *(via `vpce-s3`)* | Allows pulling staged container archives or pushing backups to private S3 over the `$0/hr` Gateway VPC Endpoint without Internet access. |
+| **VPC DNS Resolution** *(Optional)* | `UDP/TCP / 53` | `10.0.0.2/32` | Required when `vpce-s3` is enabled so `aws s3 cp` can resolve `s3.us-east-1.amazonaws.com` via the AWS VPC Route 53 Resolver. |
 | **Public Internet** | **NONE** | **DENIED (Implicit + No Route)** | Zero `0.0.0.0/0` outbound rules; stateful responses to `sg-app` are allowed automatically. |
 
 ### 4.3 End-to-End Traffic Flows & Trust Boundaries
@@ -204,7 +206,13 @@ APP_INSTANCE_ID="$(aws ec2 describe-instances --region "$AWS_REGION" \
             'Name=instance-state-name,Values=stopped,running' \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)"
 
-aws ec2 start-instances --region "$AWS_REGION" --instance-ids "$DB_INSTANCE_ID" "$APP_INSTANCE_ID"
+# Start Private DB EC2 first so the database boots before the App host
+aws ec2 start-instances --region "$AWS_REGION" --instance-ids "$DB_INSTANCE_ID"
+aws ec2 wait instance-running --region "$AWS_REGION" --instance-ids "$DB_INSTANCE_ID"
+
+# Start Public App EC2 and wait for full status checks on both hosts
+aws ec2 start-instances --region "$AWS_REGION" --instance-ids "$APP_INSTANCE_ID"
+aws ec2 wait instance-running --region "$AWS_REGION" --instance-ids "$APP_INSTANCE_ID"
 aws ec2 wait instance-status-ok --region "$AWS_REGION" --instance-ids "$DB_INSTANCE_ID" "$APP_INSTANCE_ID"
 ```
 
@@ -232,14 +240,19 @@ SG_APP_ID="$(aws ec2 describe-security-groups --region "$AWS_REGION" \
 MY_IP="$(curl -fsS https://checkip.amazonaws.com)/32"
 
 # 1. Inspect existing TCP/22 rules on sg-app
-aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_APP_ID" \
-  --query 'SecurityGroups[0].IpPermissions[?FromPort==`22`].IpRanges[].CidrIp' --output text
+EXISTING_SSH_CIDRS="$(aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_APP_ID" \
+  --query 'SecurityGroups[0].IpPermissions[?FromPort==`22`].IpRanges[].CidrIp' --output text)"
+echo "Existing TCP/22 CIDRs on sg-app: ${EXISTING_SSH_CIDRS:-<none>}"
 
-# 2. Revoke stale <OLD_OPERATOR_IP>/32 (if different) and authorize current MY_IP
-aws ec2 revoke-security-group-ingress --region "$AWS_REGION" \
-  --group-id "$SG_APP_ID" --protocol tcp --port 22 --cidr "<OLD_OPERATOR_IP>/32" || true
-aws ec2 authorize-security-group-ingress --region "$AWS_REGION" \
-  --group-id "$SG_APP_ID" --protocol tcp --port 22 --cidr "$MY_IP"
+# 2. Revoke stale <OLD_OPERATOR_IP>/32 (if different) and authorize current MY_IP idempotently
+if [[ "<OLD_OPERATOR_IP>/32" != "$MY_IP" ]]; then
+  aws ec2 revoke-security-group-ingress --region "$AWS_REGION" \
+    --group-id "$SG_APP_ID" --protocol tcp --port 22 --cidr "<OLD_OPERATOR_IP>/32" 2>/dev/null || true
+fi
+if ! grep -qwF "$MY_IP" <<< "$EXISTING_SSH_CIDRS"; then
+  aws ec2 authorize-security-group-ingress --region "$AWS_REGION" \
+    --group-id "$SG_APP_ID" --protocol tcp --port 22 --cidr "$MY_IP"
+fi
 ```
 
 ### Step 5: Verify Stack Recovery & Endpoint Health
@@ -258,7 +271,7 @@ aws ec2 authorize-security-group-ingress --region "$AWS_REGION" \
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | **`T6-A1`** | **Allowed Path 1:** End-user HTTPS (`443/tcp`) reachability to App host + live App-to-DB connectivity over `<DB_PORT>/tcp` (`sg-app -> sg-db`) | External Client → `<EC2_APP_PUBLIC_IP>:443` → `unicircle-app-ec2` → `<EC2_DB_PRIVATE_IP>:<DB_PORT>` | `curl -fsS -i "https://${APP_DOMAIN}/health"`<br>*(plus authenticated read/write API check verifying DB round-trip)* | HTTP `200 OK` over TLS (`443/tcp`); HTTP `80/tcp` returns `301`/`308` redirect to HTTPS; health/API payload confirms DB connectivity. | `docs/07-verification/evidence/T6-A1-https-and-db-path.txt` |
 | **`T6-A2`** | **Allowed Path 2:** Authorized operator SSH (`22/tcp`) from `<OPERATOR_IP>/32` and two-hop Bastion jump to Private DB EC2 | Operator (`<OPERATOR_IP>/32`) → `<EC2_APP_PUBLIC_IP>:22` → `<EC2_DB_PRIVATE_IP>:22` | `ssh -i "<KEY.pem>" -J "ec2-user@${APP_PUBLIC_IP}" "ec2-user@${DB_PRIVATE_IP}" "hostname && ip -4 -br addr && mountpoint /mnt/db-data"` | SSH login succeeds cleanly; output shows private subnet IP (`10.0.2.x`), zero public IP, and active `/mnt/db-data` EBS mount. | `docs/07-verification/evidence/T6-A2-bastion-ssh.txt` |
-| **`T6-B1`** | **Blocked Path 1:** External DB port probe against both Public App EC2 and Private DB EC2 | External Client (`0.0.0.0/0`) → `<EC2_APP_PUBLIC_IP>:<DB_PORT>` & `<EC2_DB_PRIVATE_IP>:<DB_PORT>` | `nc -zv -w 5 "${APP_PUBLIC_IP}" "${DB_PORT}"`<br>`nmap -Pn -p "${DB_PORT}" "${APP_PUBLIC_IP}"`<br>`aws ec2 describe-instances --instance-ids "${DB_INSTANCE_ID}" --query 'Reservations[0].Instances[0].PublicIpAddress'` | `nc` times out (`Operation timed out` / filtered); `nmap` reports `<DB_PORT>/tcp filtered`; DB instance `PublicIpAddress` is `None`. | `docs/07-verification/evidence/T6-B1-db-port-blocked.txt` |
+| **`T6-B1`** | **Blocked Path 1:** External DB port probe against both Public App EC2 and Private DB EC2 | External Client (`0.0.0.0/0`) → `<EC2_APP_PUBLIC_IP>:<DB_PORT>` & `<EC2_DB_PRIVATE_IP>:<DB_PORT>` | `nc -zv -w 5 "${APP_PUBLIC_IP}" "${DB_PORT}"`<br>`nmap -Pn -p "${DB_PORT}" "${APP_PUBLIC_IP}"`<br>`aws ec2 describe-instances --region "$AWS_REGION" --instance-ids "${DB_INSTANCE_ID}" --query 'Reservations[0].Instances[0].PublicIpAddress'` | `nc` times out (`Operation timed out` / filtered); `nmap` reports `<DB_PORT>/tcp filtered`; DB instance `PublicIpAddress` is `None`. | `docs/07-verification/evidence/T6-B1-db-port-blocked.txt` |
 | **`T6-B2`** | **Blocked Path 2:** Unauthorized SSH (`22/tcp`) from a source IP outside `<OPERATOR_IP>/32` | External Host (different public IP / mobile tether / teammate IP not in `sg-app`) → `<EC2_APP_PUBLIC_IP>:22` | `nc -zv -w 5 "${APP_PUBLIC_IP}" 22`<br>*(or `ssh -o ConnectTimeout=5 -i "<KEY.pem>" "ec2-user@${APP_PUBLIC_IP}"` from non-allowlisted IP)* | Connection drops / times out (`Connection timed out`); `sg-app` rejects all non-`<OPERATOR_IP>/32` SSH attempts. | `docs/07-verification/evidence/T6-B2-unauthorized-ssh-blocked.txt` |
 | **`T6-B3`** | **Blocked Path 3:** Direct outbound public Internet attempt (`0.0.0.0/0`) from Private DB EC2 | `unicircle-db-ec2` (`10.0.2.x`) → Public Internet (`https://example.com:443`) | `ssh -i "<KEY.pem>" -J "ec2-user@${APP_PUBLIC_IP}" "ec2-user@${DB_PRIVATE_IP}" "curl -I --max-time 5 https://example.com; ip route"` | `curl` fails (`Connection timed out` / `Could not resolve host` — exit code non-zero); `rtb-private` inspection confirms zero `0.0.0.0/0` IGW/NAT route. | `docs/07-verification/evidence/T6-B3-private-egress-blocked.txt` |
 
