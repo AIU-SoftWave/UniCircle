@@ -69,7 +69,7 @@ information is permitted.
 | **FR-02** | Activity Capacity Management | The system shall allow an Organizer to define and manage the maximum number of students who can register for an activity. | Organizer | Must | Workflow 1 |
 | **FR-03** | Versioned Poster and Rulebook Upload | The system shall allow an Organizer to upload activity posters and rulebooks and maintain separate versions when these files are updated. | Organizer | Must | Workflow 1 |
 | **FR-04** | Student Activity Discovery | The system shall allow authenticated Students to browse published activities, view their details, and filter them by student family or schedule.| Student | Must | Workflow 2 |
-| **FR-05** | Health Endpoint | The system shall expose a lightweight `/health` endpoint reporting service readiness. | System / Proxy | Must | Operations |
+| **FR-05** | Health Endpoints | The system shall expose a lightweight `/health` liveness endpoint that reports whether the API process is running without calling the database, and a `/health/ready` readiness endpoint that additionally verifies database connectivity. | System / Proxy | Must | Operations |
 | **FR-06** | Student Registration | The system shall allow a Student to register for an activity only when available capacity remains, atomically enforce the seat limit, and prevent duplicate registrations. | Student | Must | Workflow 2 |
 | **FR-07** | Registration Cancellation | The system shall allow a Student to cancel an existing registration for an activity. | Student | Must | Workflow 2 |
 | **FR-08** | Synthetic CV Upload | The system shall allow a Student to upload a synthetic CV file and associate it with the Student's account. | Student | Must | Workflow 2 |
@@ -114,7 +114,21 @@ database, while binary file contents are stored in private Amazon S3.
 | **student_families** | `id (PK)`, `name`, `category`, `created_at`, `updated_at` | One student family can have multiple activities. |
 | **activities** | `id (PK)`, `student_family_id (FK)`, `organizer_id (FK → users.id)`, `title`, `starts_at`, `ends_at`, `venue`, `seat_capacity`, `status`, `created_at`, `updated_at` | Each activity belongs to one student family and one organizer. An activity can have multiple registrations and attachments. |
 | **registrations** | `id (PK)`, `activity_id (FK → activities.id)`, `student_id (FK → users.id)`, `status`, `registered_at`, `cancelled_at` | Each registration belongs to one student and one activity. A unique constraint on `(activity_id, student_id)` prevents duplicate registration records. |
-| **attachments** | `id (PK)`, `uploaded_by (FK → users.id)`, `activity_id (FK, nullable)`, `registration_id (FK, nullable)`, `file_type`, `s3_object_key`, `s3_version_id`, `original_filename`, `content_type`, `size_bytes`, `created_at` | Each attachment records its uploader and may be associated with an activity or registration. The binary file is stored in S3. |
+| **attachments** | `id (PK)`, `uploaded_by (FK → users.id)`, `activity_id (FK, nullable)`, `registration_id (FK, nullable)`, `file_type`, `s3_object_key`, `s3_version_id`, `upload_status`, `original_filename`, `content_type`, `size_bytes`, `created_at` | Each attachment records its uploader and may be associated with an activity or registration. The binary file is stored in S3. |
+
+**Allowed values and constraints (proposed):**
+
+- `users.role`: `student` | `organizer` | `admin`.
+- `activities.status`: `draft` | `published` | `archived`. Constraints:
+  `seat_capacity > 0` and `ends_at > starts_at`.
+- `registrations.status`: `registered` | `cancelled`.
+- `attachments.file_type`: `poster` | `rulebook` | `cv` | `roster`;
+  `attachments.upload_status`: `pending` | `confirmed`.
+- **Re-registration after cancellation:** the unique constraint on
+  `(activity_id, student_id)` keeps one row per student and activity.
+  Registering again after cancelling reactivates the existing row
+  (`status` back to `registered`, `registered_at` updated,
+  `cancelled_at` cleared) inside the same capacity-checked transaction.
 
 ### 4.2 Object Storage Layout (Amazon S3)
 
@@ -154,10 +168,27 @@ Amazon S3 bucket for binary files.
   before issuing short-lived HTTPS presigned URLs for uploads
   or downloads. The S3 bucket shall not be publicly accessible.
 
+- **CORS:** Because browsers upload directly to S3, the bucket shall
+  have a CORS rule that allows only the application origin
+  (`https://<APP_DOMAIN>`), the `POST` and `GET` methods, and the
+  headers required by presigned POST uploads. No wildcard (`*`)
+  origin shall be used.
+
 - **Validation Rules:** The proposed file-type allowlist is
   PNG/JPEG for posters, PDF for rulebooks and CVs, and CSV
-  for generated attendee exports. The application shall
-  validate file content type and size before accepting uploads.
+  for generated attendee exports. Because the file bytes go
+  directly from the browser to S3, validation happens in two steps:
+  1. **Before upload:** the backend rejects a disallowed declared
+     type (`415`) or size (`413`) and issues an S3 **presigned POST**
+     whose policy enforces the exact `Content-Type` and a
+     `content-length-range` up to the maximum size, so S3 itself
+     refuses a different or larger file.
+  2. **After upload:** the client calls the confirm endpoint; the
+     backend runs `HeadObject` to check the stored size and type,
+     records `s3_version_id`, and marks the attachment `confirmed`.
+     Attachments that are never confirmed stay `pending` and are
+     not returned to users.
+
   The exact maximum file size and presigned URL lifetime
   remain configurable and require team confirmation.
 
@@ -170,20 +201,31 @@ The following table defines the proposed stack-agnostic REST API
 contracts for the UniCircle core workflows.
 
 All API endpoints require an authenticated synthetic user except
-`GET /health`. The backend shall validate user roles and resource
-ownership before allowing protected operations.
+`GET /health` and `GET /health/ready`. The backend shall validate user
+roles and resource ownership before allowing protected operations.
+
+The health endpoints sit outside `/api/` and are used by Docker Compose
+health checks inside the host. The reverse proxy shall route `/health`
+publicly for reachability checks and shall not expose `/health/ready`
+to the internet.
 
 | Method | Path | Auth Required | Purpose | Success / Error Codes |
 | :--- | :--- | :---: | :--- | :--- |
-| `GET` | `/health` | No | Report application service readiness. | `200`, `503` |
+| `GET` | `/health` | No | Liveness: report that the API process is running (no database call). | `200` |
+| `GET` | `/health/ready` | No (internal only) | Readiness: report whether the API can reach the database. | `200`, `503` |
 | `POST` | `/api/activities` | Yes - Organizer/Admin | Create and publish an activity with its family, title, schedule, venue, and seat capacity. | `201`, `400`, `401`, `403` |
-| `GET` | `/api/activities` | Yes | Browse published activities and filter by student family or schedule. | `200`, `401`, `403` |
+| `GET` | `/api/activities?family_id=&from=&to=` | Yes | Browse published activities, optionally filtered by student family (`family_id`) and a start-date range (`from`, `to`, ISO 8601). | `200`, `400`, `401`, `403` |
 | `GET` | `/api/activities/{activityId}` | Yes | Retrieve activity details and current registration capacity. | `200`, `401`, `403`, `404` |
 | `PATCH` | `/api/activities/{activityId}` | Yes - Organizer/Admin | Update or archive an activity owned by the organizer. | `200`, `400`, `401`, `403`, `404` |
 | `POST` | `/api/activities/{activityId}/registrations` | Yes - Student | Register the authenticated student while atomically checking capacity and preventing duplicates. | `201`, `401`, `403`, `404`, `409` |
+| `GET` | `/api/users/me/registrations` | Yes - Student | List the authenticated student's registrations (with `registration_id`, activity and status). | `200`, `401` |
 | `DELETE` | `/api/registrations/{registrationId}` | Yes - Student | Cancel an existing registration owned by the authenticated student. | `204`, `401`, `403`, `404` |
-| `POST` | `/api/activities/{activityId}/attachments/upload-url` | Yes - Organizer/Admin | Request a short-lived S3 upload URL for a poster or versioned rulebook. | `201`, `400`, `401`, `403`, `404` |
-| `POST` | `/api/users/me/cv/upload-url` | Yes - Student | Request a short-lived S3 upload URL for a synthetic CV. | `201`, `400`, `401`, `403` |
+| `POST` | `/api/activities/{activityId}/attachments/upload-url` | Yes - Organizer/Admin | Request a short-lived S3 presigned POST for a poster or versioned rulebook. | `201`, `400`, `401`, `403`, `404`, `413`, `415` |
+| `POST` | `/api/activities/{activityId}/attachments/{attachmentId}/confirm` | Yes - Organizer/Admin | Confirm a completed upload: verify size/type with `HeadObject` and record `s3_version_id`. | `200`, `401`, `403`, `404`, `409`, `413`, `415` |
+| `GET` | `/api/activities/{activityId}/attachments` | Yes | List confirmed attachments (current poster and rulebook versions) for an activity. | `200`, `401`, `403`, `404` |
+| `POST` | `/api/users/me/cv/upload-url` | Yes - Student | Request a short-lived S3 upload URL for a synthetic CV. | `201`, `400`, `401`, `403`, `413`, `415` |
+| `POST` | `/api/users/me/cv/confirm` | Yes - Student | Confirm a completed CV upload. | `200`, `401`, `404`, `409`, `413`, `415` |
+| `GET` | `/api/users/me/cv/download-url` | Yes - Student | Request a short-lived download URL for the student's own CV. | `200`, `401`, `404` |
 | `GET` | `/api/activities/{activityId}/attachments/{attachmentId}/download-url` | Yes | Request an authorized short-lived download URL for an activity poster or rulebook. | `200`, `401`, `403`, `404` |
 | `POST` | `/api/activities/{activityId}/roster-exports` | Yes - Organizer/Admin | Generate an attendee CSV in private S3 and return a short-lived download URL. | `201`, `401`, `403`, `404` |
 
@@ -198,10 +240,8 @@ Request:
 {
   "student_family_id": "family-001",
   "title": "Synthetic Hackathon Event",
-  "schedule": {
-    "starts_at": "2026-12-20T09:00:00Z",
-    "ends_at": "2026-12-20T17:00:00Z"
-  },
+  "starts_at": "2026-12-20T09:00:00Z",
+  "ends_at": "2026-12-20T17:00:00Z",
   "venue": "Campus Hall A",
   "seat_capacity": 100
 }
@@ -211,7 +251,11 @@ Successful response (`201`):
 ```json
 {
   "id": "activity-001",
+  "student_family_id": "family-001",
   "title": "Synthetic Hackathon Event",
+  "starts_at": "2026-12-20T09:00:00Z",
+  "ends_at": "2026-12-20T17:00:00Z",
+  "venue": "Campus Hall A",
   "seat_capacity": 100,
   "registered_count": 0,
   "status": "published"
@@ -257,14 +301,19 @@ Successful response (`201`):
 {
   "attachment_id": "attachment-001",
   "object_key": "activities/activity-001/rulebooks/rulebook.pdf",
-  "upload_url": "<short-lived-presigned-url>",
+  "upload_url": "<short-lived-presigned-post-url>",
+  "fields": { "<policy-and-signature-form-fields>": "..." },
   "expires_at": "<expiry-timestamp>"
 }
 ```
 
-The client uploads the binary file directly to the returned
-presigned S3 URL. The backend remains responsible for authorization
-and attachment metadata.
+The client uploads the file directly to S3 as a form `POST` to
+`upload_url` with the returned `fields`. S3 rejects the upload if the
+type or size does not match the signed policy. The client then calls
+`POST /api/activities/{activityId}/attachments/{attachmentId}/confirm`;
+the backend verifies the object with `HeadObject`, stores its
+`s3_version_id`, and marks the attachment `confirmed`. The backend
+remains responsible for authorization and attachment metadata.
 
 ### 5.2 Authentication and Authorization
 
