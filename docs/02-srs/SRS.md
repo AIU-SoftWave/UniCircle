@@ -44,10 +44,14 @@ The system consists of the following logical components:
   does not access the database directly.
 
 The application is planned as a containerized multi-tier deployment
-using Docker Compose. The primary design separates the public
-application tier from the private database tier, with a single-EC2
-deployment available as a fallback when required by Learner Lab
-constraints.
+using Docker Compose. Following the official CSE363 core design, the
+application and database containers run together on a single EC2
+instance in the public subnet. The database container port is never
+published to the host (it is reachable only over the Compose network),
+and the security group has no inbound rule for the database port. The
+private subnet is created and documented as the placement for
+internal-tier resources. Placing the database on a second EC2 instance
+in the private subnet is an optional extension.
 
 All application accounts, activities, uploaded files, and test
 records use synthetic data only. No real student personal
@@ -124,10 +128,19 @@ Amazon S3 bucket for binary files.
   bucket name or object keys.
 
 - **Key Prefix Structure:**
-  - `activities/<activity-id>/posters/<uuid>.<ext>`
-  - `activities/<activity-id>/rulebooks/<uuid>.<ext>`
-  - `users/<user-id>/cvs/<uuid>.<ext>`
+  - `activities/<activity-id>/posters/poster` (versioned, stable key)
+  - `activities/<activity-id>/rulebooks/rulebook.pdf` (versioned, stable key)
+  - `users/<user-id>/cvs/<uuid>.pdf`
   - `activities/<activity-id>/rosters/<uuid>.csv`
+
+- **Versioning Behavior:** S3 Versioning creates a new version only
+  when the same object key is overwritten. Posters and rulebooks
+  therefore use one stable key per activity, so each re-upload creates
+  a new `VersionId` (`v1 → v2`) instead of a separate object. The
+  poster key has no file extension; its PNG/JPEG type is stored in
+  the object's `Content-Type`. Each upload is recorded as a new
+  `attachments` row with its `s3_version_id`. CVs and roster exports
+  are not versioned documents and use a unique `<uuid>` per file.
 
 - **Stored Objects:** Activity posters, versioned rulebooks,
   synthetic CV files, and generated attendee roster CSV exports.
@@ -243,7 +256,7 @@ Successful response (`201`):
 ```json
 {
   "attachment_id": "attachment-001",
-  "object_key": "activities/activity-001/rulebooks/example.pdf",
+  "object_key": "activities/activity-001/rulebooks/rulebook.pdf",
   "upload_url": "<short-lived-presigned-url>",
   "expires_at": "<expiry-timestamp>"
 }
