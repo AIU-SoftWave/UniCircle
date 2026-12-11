@@ -2,9 +2,10 @@
 
 - **Course:** AIU CSE363 Cloud Computing
 - **Version:** `0.1-draft`
-- **Owner:** Area 2 (`@Omaral-Mukhtar`) & Area 1 (`@AbooSalh`)
+- **Owner:** Area 6 (`@Sondous-Adel`) & Area 1 (`@AbooSalh`)
+- **Date:** `2026-12-11`
+- **Linked Issue:** `#18`
 - **Upstream References:** `docs/01-brd/BRD.md`, `docs/04-adr/`
-
 ---
 
 ## 1. System Overview
