@@ -83,14 +83,16 @@ information is permitted.
 
 | NFR ID | CSE363 Req | Category | Specification & Target |
 | :--- | :---: | :--- | :--- |
-| **NFR-01** | `R1` | VPC & Network Isolation | The system shall be deployed inside a custom VPC with separate public application and private database subnets. The database shall not be publicly accessible. |
-| **NFR-02** | `R2` | Containerized Multi-Tier App on EC2 | The application shall run as a containerized multi-tier stack on AWS EC2 and support reproducible local and cloud deployment. |
-| **NFR-03** | `R3` | Security Groups & Least Privilege | Security groups shall restrict traffic to required sources and ports. Database inbound access shall be permitted only from the application security group, following least-privilege principles. |
-| **NFR-04** | `R4` | Persistence & Backup/Restore | Relational database files shall persist on a dedicated EBS volume mounted at `/mnt/db-data`. Backup and snapshot/restore procedures shall be verified. |
-| **NFR-05** | `R5` | Object Storage Integration | Binary assets shall be stored in a private, versioned, server-side-encrypted S3 bucket. Application access shall use `LabInstanceProfile` credentials and short-lived presigned URLs, without static AWS keys. |
-| **NFR-06** | `R6` | Monitoring, Logging & Observability | The application shall expose `/health`, provide accessible structured logs and health checks, and demonstrate recovery from a simulated failure. |
-| **NFR-07** | `R7` | Cloud Automation CLI Scripting | AWS CLI v2 automation shall demonstrate at least three operations across at least two AWS services, with verification evidence. |
-| **NFR-08** | `R8` | Cleanup / Teardown & Cost Hygiene | The project shall provide a verified teardown procedure, avoid NAT Gateway and unassociated Elastic IP charges, and keep estimated project spend within the $10 budget. |
+| **NFR-01** | `R1` | EC2 Compute & Application Delivery | The application shall run on a Linux EC2 instance (`us-east-1`/`us-west-2`) with a reachable endpoint during the demonstration window. The AMI, instance type, Region/AZ and bootstrap steps shall be documented, and security groups shall allow only necessary inbound ports with administrative access restricted to authorized sources. |
+| **NFR-02** | `R2` | VPC & Network Isolation | The system shall be deployed inside a custom VPC with a public subnet and a private subnet that has no route to the Internet Gateway (no NAT Gateway). The database shall not be publicly accessible: its container port shall not be published and no security-group rule shall allow inbound database traffic. At least one allowed and two blocked network paths shall be verified. |
+| **NFR-03** | `R3` | IAM & Access Control | The EC2 workload shall use the pre-provisioned `LabInstanceProfile` without static AWS access keys. An IAM permission matrix shall be documented, one allowed and one denied action shall be demonstrated, and no credentials or secrets shall be committed. |
+| **NFR-04** | `R4` | EBS Persistence & Recovery | Relational database files shall persist on a dedicated EBS volume mounted at `/mnt/db-data`, surviving container recreation and EC2 stop/start. An EBS snapshot shall be restored to a new volume and verified. |
+| **NFR-05** | `R5` | S3 Object Storage & Protected Sharing | Binary assets shall be stored in a private, versioned, server-side-encrypted S3 bucket with Block Public Access enabled, and at least one prior version of a changed object shall be demonstrated. Application access shall use `LabInstanceProfile` credentials and short-lived presigned URLs, without static AWS keys. |
+| **NFR-06** | `R6` | Docker Multi-Container Solution | The application shall be built from student-authored Dockerfile(s) with a `.dockerignore`, and `compose.yaml` shall run at least two cooperating services over Compose networking with `.env.example`, persistent storage, a restart policy and health checks. Two image/runtime improvements shall be implemented with one measured comparison. |
+| **NFR-07** | `R7` | AWS CLI & Repeatable Operations | AWS CLI v2 automation shall demonstrate at least three operations across at least two AWS services, including at least one reusable, commented script with safe error handling and no embedded credentials, with verification evidence. |
+| **NFR-08** | `R8` | Operations, Reliability & Cost Awareness | The application shall expose `/health` and provide accessible logs, EC2 status and Docker health evidence, and demonstrate diagnosis and recovery from a simulated failure. The project shall provide an estimated-cost table and a verified teardown procedure, avoid NAT Gateway and unassociated Elastic IP charges, and keep estimated project spend within the $10 budget. |
+
+> Requirement numbering and titles follow the official CSE363 project specification (Section 5, `R1`–`R8`; Section 8, `T1`–`T8`). HTTPS via a reverse proxy is an optional extension for the Core project and is required for the M4 MCP bonus (port 443 with a valid certificate).
 
 ---
 
@@ -313,21 +315,21 @@ Mandatory architectural constraints for any M4 MCP tools:
 | :--- | :---: | :--- | :--- | :---: |
 | `FR-01` | `R1` | TBD | TBD | `T1` |
 | `FR-02` | `R1` | TBD | TBD | `T1` |
-| `FR-03` | `R1`, `R4` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
-| `FR-04` | `R1` | TBD | TBD | `T2` |
-| `FR-05` | `R6` | `ADR-000` (Proposed) | TBD | `T2`, `T6` |
-| `FR-06` | `R1` | TBD | TBD | `T2` |
-| `FR-07` | `R1` | TBD | TBD | `T2` |
-| `FR-08` | `R1`, `R4` | `ADR-002` (Proposed) | TBD | `T2`, `T4` |
-| `FR-09` | `R4`, `R5` | `ADR-002` (Proposed) | TBD | `T4`, `T5` |
-| `FR-10` | `R1`, `R4`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4`, `T5` |
+| `FR-03` | `R1`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
+| `FR-04` | `R1` | TBD | TBD | `T1` |
+| `FR-05` | `R6`, `R8` | `ADR-000` (Proposed) | TBD | `T2`, `T8` |
+| `FR-06` | `R1` | TBD | TBD | `T1` |
+| `FR-07` | `R1` | TBD | TBD | `T1` |
+| `FR-08` | `R1`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
+| `FR-09` | `R3`, `R5` | `ADR-002` (Proposed) | TBD | `T4` |
+| `FR-10` | `R1`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
 | `FR-11` | `R1` | TBD | TBD | `T1` |
-| `NFR-01` | `R1` | TBD | TBD | `T1`, `T2` |
-| `NFR-02` | `R2` | `ADR-000` (Proposed) | TBD | `T2` |
-| `NFR-03` | `R3` | `ADR-001` (Proposed) | TBD | `T3` |
-| `NFR-04` | `R4` | `ADR-002` (Proposed) | TBD | `T3`, `T4`, `T8` |
-| `NFR-05` | `R5` | TBD | TBD | `T5` |
-| `NFR-06` | `R6` | TBD | TBD | `T6`, `T8` |
+| `NFR-01` | `R1` | `ADR-001` (Proposed) | TBD | `T1`, `T6` |
+| `NFR-02` | `R2` | TBD | TBD | `T6` |
+| `NFR-03` | `R3` | TBD | TBD | `T6` |
+| `NFR-04` | `R4` | `ADR-002` (Proposed) | TBD | `T3`, `T5` |
+| `NFR-05` | `R5` | `ADR-002` (Proposed) | TBD | `T4` |
+| `NFR-06` | `R6` | `ADR-000` (Proposed) | TBD | `T2`, `T3`, `T8` |
 | `NFR-07` | `R7` | TBD | TBD | `T7` |
-| `NFR-08` | `R8` | TBD | TBD | TBD - No dedicated test identified |
+| `NFR-08` | `R8` | TBD | TBD | `T8` |
 | `Bonus` | `M4` | `ADR-005` (Deferred) | TBD | `M4 Bonus Test` |
