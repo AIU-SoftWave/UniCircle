@@ -40,6 +40,7 @@ while (( $# )); do
         --checkout) checkout="$2" ;;
         --env-file) env_file="$2" ;;
         --db-ip) db_ip="$2" ;;
+        *) die "Unknown option: $1. See --help." ;;
       esac
       shift 2 ;;
     --offline) offline=true; shift ;;
@@ -49,9 +50,10 @@ while (( $# )); do
 done
 
 is_private_ipv4() {
+  local address="$1"
   local first second third fourth
-  [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
-  IFS=. read -r first second third fourth <<< "$1"
+  [[ "$address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+  IFS=. read -r first second third fourth <<< "$address"
   (( 10#$first <= 255 && 10#$second <= 255 && 10#$third <= 255 && 10#$fourth <= 255 )) || return 1
   (( 10#$first == 10 || (10#$first == 172 && 10#$second >= 16 && 10#$second <= 31) ||
      (10#$first == 192 && 10#$second == 168) ))
@@ -115,7 +117,7 @@ if ! compose_version="$(sudo docker compose version --short 2>/dev/null)" ||
   esac
   compose_asset="$(mktemp)"
   trap 'rm -f -- "$compose_asset"' EXIT
-  curl -fsSL --retry 3 --max-time 120 \
+  curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 --max-time 120 \
     "https://github.com/docker/compose/releases/download/$compose_release/docker-compose-linux-$(uname -m)" \
     -o "$compose_asset"
   printf '%s  %s\n' "$compose_sha" "$compose_asset" | sha256sum --check --status ||
@@ -163,6 +165,7 @@ case "$role" in
   single) compose_files+=(-f "$checkout/infra/compose.ebs.yaml") ;;
   app) compose_files+=(-f "$checkout/infra/compose.app-ec2.yaml") ;;
   db) compose_files+=(-f "$checkout/infra/compose.ebs.yaml" -f "$checkout/infra/compose.db-ec2.yaml") ;;
+  *) die "Invalid role: $role." ;;
 esac
 # Keep the API on loopback for an SSH tunnel or a host reverse proxy.
 compose=(sudo env APP_BIND_IP=127.0.0.1 "EC2_DB_IP=$db_ip"
@@ -204,6 +207,11 @@ fi
 "${compose[@]}" ps
 if [[ "$role" != db ]]; then
   port="$("${compose[@]}" port api 8080)"
-  curl --fail --silent --show-error --max-time 5 "http://$port/health/ready"
+  if [[ ! "$port" =~ ^127\.0\.0\.1:([0-9]{1,5})$ ]]; then
+    die "Expected the API readiness port to bind to IPv4 loopback."
+  fi
+  # This unauthenticated readiness probe stays on loopback and bypasses proxy settings.
+  curl --fail --silent --show-error --max-time 5 --noproxy '*' \
+    "http://127.0.0.1:${BASH_REMATCH[1]}/health/ready"
   printf '\n'
 fi
