@@ -132,8 +132,10 @@ Run the bootstrap as `ec2-user` on the Amazon Linux 2023 hosts from steps 1–4.
 On each DB-bearing host, attach the dedicated EBS volume and configure its
 filesystem UUID in `/etc/fstab` at `/mnt/db-data` first ([Issue #22](https://github.com/AIU-SoftWave/UniCircle/issues/22)).
 The script mounts that entry if necessary and creates `/mnt/db-data/postgres`.
-It configures Docker to wait for the mount on reboot and leaves any existing
-database files in place. If moving from the local Docker named volume, back up
+It configures Docker to wait for the mount on reboot. On the split DB host,
+Docker also waits for the network before restoring the private-IP port binding.
+The EC2 named volume `unicircle_ec2_db_data` points to `/mnt/db-data/postgres`
+and leaves existing files there in place. If moving from the local Docker named volume, back up
 and restore the database onto EBS before switching to the EC2 configuration.
 
 Place a copy of `infra/scripts/ec2-bootstrap.sh` from the release branch on each
@@ -141,8 +143,8 @@ target host's home directory. On each host, prepare an untracked file such as
 `~/.unicircle.env` with `DB_NAME`, `DB_USER`, and `DB_PASSWORD` (same values on
 both hosts for the split deployment). Use `chmod 600 ~/.unicircle.env` and
 keep the normal Compose `KEY=value` syntax. `APP_PORT` defaults to `8080`.
-For a restricted milestone demo on a fresh database, the team may set
-`SEED_SAMPLE_DATA=true` on the API host to create synthetic student families.
+Pass `--env-file` on first deployment. Later runs can use `CHECKOUT/.env` if
+it exists and has mode `600` or `400`. Keep `SEED_SAMPLE_DATA=false` on EC2.
 The API is unauthenticated at this milestone. Keep access restricted and
 use only synthetic data.
 
@@ -163,8 +165,9 @@ Docker Compose v2.24.4 or newer, a checkout on `DEPLOY_BRANCH`, and the
 image archive from a trusted machine through the documented bastion access
 (`git clone --branch "$DEPLOY_BRANCH" /path/to/unicircle.bundle ~/unicircle`
 and `sudo docker load -i /path/to/postgres.tar`). Offline mode reuses the
-staged checkout and image. Update those artifacts before applying a new
-release on that host. Keep the PostgreSQL ingress rule limited to `sg-app`.
+staged checkout and image. It rejects missing or older Compose plugins with a
+version error. The online bootstrap installs its pinned plugin if the existing
+version is too old. Update offline artifacts before applying a new release. Keep the PostgreSQL ingress rule limited to `sg-app`.
 
 Set `DB_PRIVATE_IP` to the current `DB_PRIVATE_IP` from `infra/state.env` on the
 workstation. Run first on the private DB EC2, then on the app EC2:
@@ -197,6 +200,14 @@ ssh -i "$KEY_PATH" -N -L 8080:127.0.0.1:8080 "ec2-user@$APP_PUBLIC_IP"
 # In a second terminal:
 curl -fsS http://127.0.0.1:8080/health/ready
 ```
+
+**Stop/start verification for the split deployment.** With the app and DB
+healthy, run `./infra/ec2/manage_instances.sh stop` followed by
+`./infra/ec2/manage_instances.sh start` from the workstation. Reconnect using
+the updated app public IP. Before rerunning the bootstrap, check
+`sudo docker ps` on the private DB host and `/health/ready` on the app host,
+using the tunnel above if needed. Record the observed DB health and API HTTP
+status with redacted output in the Learner Lab evidence for Issue #26.
 
 On pull requests targeting `main`, `.github/workflows/ci-app.yml` builds the
 .NET 10 API and test project with Roslyn checks, runs unit tests, validates the
