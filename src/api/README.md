@@ -35,20 +35,18 @@ never edit an applied one.
 
 ## Run locally without installing .NET
 
-The Dockerfile and `compose.yaml` come in Issue #24. Until then, from this folder:
+From the repository root (requires Docker with Compose v2):
 
 ```bash
-docker network create unicircle-dev
-docker run -d --name unicircle-db --network unicircle-dev \
-  -e POSTGRES_DB=app_db -e POSTGRES_USER=app_user -e POSTGRES_PASSWORD=change_me_local_only \
-  postgres:16-alpine
-docker run --rm -it --network unicircle-dev -p 127.0.0.1:8080:8080 -v "$PWD:/src" -w /src/UniCircle.Api \
-  -e DB_HOST=unicircle-db -e DB_NAME=app_db -e DB_USER=app_user \
-  -e DB_PASSWORD=change_me_local_only -e SEED_SAMPLE_DATA=true \
-  mcr.microsoft.com/dotnet/sdk:10.0 dotnet run
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+docker compose config --quiet # validate
+docker compose up --build -d
+docker compose ps             # both services should be (healthy)
 ```
 
-The database container publishes no port; only the API is reachable, on `127.0.0.1:8080`.
+The database container publishes no port and sits on the internal `data_net` network;
+only the API is reachable, on port `8080`. Data persists in the `db_data` named volume
+(`docker compose down` keeps it; `docker compose down -v` deletes it).
 
 ```bash
 curl -s localhost:8080/health
