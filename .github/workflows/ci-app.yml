@@ -1,0 +1,47 @@
+name: Application CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: .NET build, lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore API and test dependencies
+        run: dotnet restore src/api/UniCircle.Api.Tests/UniCircle.Api.Tests.csproj
+      - name: Build with Roslyn lint checks
+        run: >
+          dotnet build src/api/UniCircle.Api.Tests/UniCircle.Api.Tests.csproj
+          --configuration Release --no-restore
+          -p:RunAnalyzersDuringBuild=true -p:EnforceCodeStyleInBuild=true --warnaserror
+      - name: Run unit tests
+        run: dotnet test src/api/UniCircle.Api.Tests/UniCircle.Api.Tests.csproj --configuration Release --no-build
+
+  docker:
+    name: Docker build and EC2 Compose validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployment configurations
+        env:
+          EC2_DB_IP: 10.0.2.10
+        run: |
+          docker compose --env-file .env.example -f compose.yaml -f infra/compose.ebs.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml -f infra/compose.app-ec2.yaml config --quiet
+          docker compose --env-file .env.example -f compose.yaml -f infra/compose.ebs.yaml -f infra/compose.db-ec2.yaml config --quiet
+      - name: Build API image
+        run: docker build --tag unicircle-api:ci src/api
