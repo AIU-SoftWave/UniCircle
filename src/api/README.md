@@ -39,13 +39,14 @@ From the repository root (requires Docker with Compose v2):
 
 ```bash
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+                              # for a local demo, set SEED_SAMPLE_DATA=true in .env
 docker compose config --quiet # validate
 docker compose up --build -d
 docker compose ps             # both services should be (healthy)
 ```
 
 The database container publishes no port and sits on the internal `data_net` network;
-only the API is reachable, on port `8080`. Data persists in the `db_data` named volume
+only the API is reachable, on `127.0.0.1:8080` (`APP_BIND_IP` / `APP_PORT` in `.env`). Data persists in the `db_data` named volume
 (`docker compose down` keeps it; `docker compose down -v` deletes it).
 
 ```bash

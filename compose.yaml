@@ -17,7 +17,9 @@ services:
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
       DB_STARTUP_RETRIES: ${DB_STARTUP_RETRIES:-30}
     ports:
-      - "${APP_PORT:-8080}:8080"
+      # Loopback by default: /health/ready stays internal and clients cannot
+      # bypass the reverse proxy. Set APP_BIND_IP in .env to change it.
+      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -36,9 +38,9 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     # NO ports: here — DB must never be published to the host
     volumes:
       - db_data:/var/lib/postgresql/data
