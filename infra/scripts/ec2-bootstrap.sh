@@ -110,7 +110,9 @@ if ! sudo docker compose version >/dev/null 2>&1; then
   sudo install -Dm755 -- "$compose_asset" /usr/local/lib/docker/cli-plugins/docker-compose
 fi
 
-[[ "$branch" != -* ]] && git check-ref-format "refs/heads/$branch" || die "Invalid Git branch."
+if [[ "$branch" == -* ]] || ! git check-ref-format "refs/heads/$branch"; then
+  die "Invalid Git branch."
+fi
 if [[ -e "$checkout/.git" ]]; then
   [[ "$(git -C "$checkout" symbolic-ref --quiet --short HEAD)" == "$branch" ]] ||
     die "The checkout must already be on branch $branch."
