@@ -108,6 +108,7 @@ if [[ -z "${VPC_ID}" ]]; then
   log "No unicircle-vpc found in ${AWS_REGION}. Skipping VPC teardown steps."
 else
   # --- 3. Delete VPC Endpoints ---
+  # shellcheck disable=SC2016
   VPCE_IDS="$(aws ec2 describe-vpc-endpoints \
     --region "${AWS_REGION}" \
     --filters "Name=vpc-id,Values=${VPC_ID}" \
@@ -120,6 +121,7 @@ else
   fi
 
   # --- 4. Revoke Cross-SG Rules & Delete Non-Default Security Groups ---
+  # shellcheck disable=SC2016
   SG_IDS="$(aws ec2 describe-security-groups \
     --region "${AWS_REGION}" \
     --filters "Name=vpc-id,Values=${VPC_ID}" \
@@ -153,6 +155,7 @@ else
   fi
 
   # --- 5. Disassociate & Delete Custom Route Tables ---
+  # shellcheck disable=SC2016
   RTB_IDS="$(aws ec2 describe-route-tables \
     --region "${AWS_REGION}" \
     --filters "Name=vpc-id,Values=${VPC_ID}" \
@@ -161,6 +164,7 @@ else
   if [[ -n "${RTB_IDS}" && "${RTB_IDS}" != "None" ]]; then
     read -r -a RTB_ARR <<< "${RTB_IDS}"
     for rtb_id in "${RTB_ARR[@]}"; do
+      # shellcheck disable=SC2016
       ASSOC_IDS="$(aws ec2 describe-route-tables --region "${AWS_REGION}" --route-table-ids "${rtb_id}" \
         --query 'RouteTables[0].Associations[?Main!=`true`].RouteTableAssociationId' --output text)"
       if [[ -n "${ASSOC_IDS}" && "${ASSOC_IDS}" != "None" ]]; then

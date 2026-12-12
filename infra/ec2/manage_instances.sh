@@ -76,6 +76,7 @@ rotate_ssh_cidr() {
     die "OPERATOR_CIDR must be a single-host /32 CIDR (got: ${desired_cidr})."
   fi
 
+  # shellcheck disable=SC2016
   existing_cidrs="$(aws ec2 describe-security-groups \
     --region "${AWS_REGION}" \
     --group-ids "${sg_id}" \
@@ -240,6 +241,7 @@ EOF
 
   status)
     log "EC2 instance status in ${AWS_REGION} (Project=${PROJECT_TAG}):"
+    # shellcheck disable=SC2016
     aws ec2 describe-instances \
       --region "${AWS_REGION}" \
       --filters "Name=tag:Project,Values=${PROJECT_TAG}" \
@@ -248,6 +250,7 @@ EOF
       --output table
 
     if [[ -n "${SG_APP_ID}" ]]; then
+      # shellcheck disable=SC2016
       CURRENT_SSH="$(aws ec2 describe-security-groups \
         --region "${AWS_REGION}" \
         --group-ids "${SG_APP_ID}" \

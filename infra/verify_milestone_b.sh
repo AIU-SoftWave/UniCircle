@@ -46,6 +46,7 @@ ACCOUNT_ID="$(aws sts get-caller-identity --region "${AWS_REGION}" --query Accou
   || die "AWS STS credentials are invalid or expired."
 
 escape_sed_pattern() {
+  # shellcheck disable=SC2016
   printf '%s' "$1" | sed -e 's/[.[\*^$()+?{|}\/]/\\&/g'
 }
 
@@ -85,16 +86,23 @@ emit_section() {
   shift 2
 
   printf '### %s\n\n' "${title}"
+  # shellcheck disable=SC2016
   printf '```bash\n%s\n```\n\n' "${cmd_display}"
+  # shellcheck disable=SC2016
   printf '```json\n'
   "$@" | redact_output
+  # shellcheck disable=SC2016
   printf '```\n\n'
 }
 
 printf '## Redacted AWS CLI Verification Snapshot\n\n'
+# shellcheck disable=SC2016
 printf -- '- **Captured At (UTC):** `%s`\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+# shellcheck disable=SC2016
 printf -- '- **AWS Region:** `%s`\n' "${AWS_REGION}"
+# shellcheck disable=SC2016
 printf -- '- **Project Tag:** `Project=%s`\n' "${PROJECT_TAG}"
+# shellcheck disable=SC2016
 printf -- '- **Deploy Mode:** `%s`\n\n' "${DEPLOY_MODE:-2-ec2}"
 
 emit_section \
@@ -142,6 +150,7 @@ emit_section \
     --query 'SecurityGroups[].{GroupId:GroupId,GroupName:GroupName,Tags:Tags,IpPermissions:IpPermissions,IpPermissionsEgress:IpPermissionsEgress}' \
     --output json
 
+# shellcheck disable=SC2016
 emit_section \
   "6. EC2 Instances (unicircle-app-ec2 & unicircle-db-ec2)" \
   "aws ec2 describe-instances --region \"\$AWS_REGION\" --filters Name=tag:Project,Values=${PROJECT_TAG} --output json" \
