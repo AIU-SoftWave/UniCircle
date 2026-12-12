@@ -1,0 +1,13 @@
+services:
+  api: !reset null
+  db:
+    ports:
+      - target: 5432
+        published: "5432"
+        host_ip: ${EC2_DB_IP:?set EC2_DB_IP to this host's private VPC address}
+        protocol: tcp
+
+networks:
+  data_net:
+    # The private host publishes only to its VPC IP. sg-db restricts ingress to sg-app.
+    internal: false

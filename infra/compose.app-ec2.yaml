@@ -1,0 +1,7 @@
+services:
+  api:
+    depends_on: !reset null
+    environment:
+      DB_HOST: ${EC2_DB_IP:?set EC2_DB_IP to the private DB host address}
+    networks: !override [app_net]
+  db: !reset null

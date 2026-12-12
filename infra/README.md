@@ -123,3 +123,81 @@ If live AWS Academy Learner Lab policies block `vpce-s3` creation **and** privat
    ```
 2. Run `./infra/vpc/provision_vpc.sh` (still creates `unicircle-private-subnet` `10.0.2.0/24` with local-only `rtb-private` as documented internal-tier placement per `R2`).
 3. Run `./infra/ec2/provision_ec2.sh` — skips `unicircle-db-ec2` cleanly and launches only `unicircle-app-ec2` (`t3.small`), where the database container runs on an `internal: true` Docker Compose network with zero published host ports.
+
+---
+
+## 6. Bootstrap the EC2 application stack (Issue #25)
+
+Run the bootstrap as `ec2-user` on the Amazon Linux 2023 hosts from steps 1–4.
+On each DB-bearing host, attach the dedicated EBS volume and configure its
+filesystem UUID in `/etc/fstab` at `/mnt/db-data` first ([Issue #22](https://github.com/AIU-SoftWave/UniCircle/issues/22)).
+The script mounts that entry if necessary and creates `/mnt/db-data/postgres`.
+It configures Docker to wait for the mount on reboot and leaves any existing
+database files in place. If moving from the local Docker named volume, back up
+and restore the database onto EBS before switching to the EC2 configuration.
+
+Place a copy of `infra/scripts/ec2-bootstrap.sh` from the release branch on each
+target host's home directory. On each host, prepare an untracked file such as
+`~/.unicircle.env` with `DB_NAME`, `DB_USER`, and `DB_PASSWORD` (same values on
+both hosts for the split deployment). Use `chmod 600 ~/.unicircle.env` and
+keep the normal Compose `KEY=value` syntax. `APP_PORT` defaults to `8080`.
+For a restricted milestone demo on a fresh database, the team may set
+`SEED_SAMPLE_DATA=true` on the API host to create synthetic student families.
+The API is unauthenticated at this milestone. Keep access restricted and
+use only synthetic data.
+
+Set `DEPLOY_BRANCH` to the approved deployment branch (use the Issue #25
+branch for pre-merge verification, and `main` once the changes are merged).
+The default checkout is `~/unicircle`. The script updates the selected branch by
+fast-forward and stops if the checkout has local changes.
+
+**Single-EC2 fallback.** Run on the app EC2 that has the EBS mount:
+
+```bash
+bash ~/ec2-bootstrap.sh --branch "$DEPLOY_BRANCH" --role single --env-file ~/.unicircle.env
+```
+
+**Two-EC2 deployment.** Prepare the private DB EC2 with Git, Docker Engine,
+Docker Compose v2.24.4 or newer, a checkout on `DEPLOY_BRANCH`, and the
+`postgres:16-alpine` image. Use a prebuilt AMI or stage the Git bundle and Docker
+image archive from a trusted machine through the documented bastion access
+(`git clone --branch "$DEPLOY_BRANCH" /path/to/unicircle.bundle ~/unicircle`
+and `sudo docker load -i /path/to/postgres.tar`). Offline mode reuses the
+staged checkout and image. Update those artifacts before applying a new
+release on that host. Keep the PostgreSQL ingress rule limited to `sg-app`.
+
+Set `DB_PRIVATE_IP` to the current `DB_PRIVATE_IP` from `infra/state.env` on the
+workstation. Run first on the private DB EC2, then on the app EC2:
+
+```bash
+# Private DB EC2
+bash ~/ec2-bootstrap.sh --branch "$DEPLOY_BRANCH" --role db \
+  --db-ip "$DB_PRIVATE_IP" --offline --env-file ~/.unicircle.env
+
+# App EC2
+bash ~/ec2-bootstrap.sh --branch "$DEPLOY_BRANCH" --role app \
+  --db-ip "$DB_PRIVATE_IP" --env-file ~/.unicircle.env
+```
+
+On the app EC2, check `curl -fsS http://127.0.0.1:8080/health/ready` (use your
+configured port if different). The API binds to loopback. For the milestone
+check, use an SSH tunnel from the workstation through the already allowed
+operator SSH route. A host reverse proxy can also use the loopback upstream.
+
+**After a 4-hour lab session expires.** Renew the Learner Lab CLI credentials
+on the workstation, update `OPERATOR_CIDR` in `infra/config.env` if your public
+IP changed, and run `./infra/ec2/manage_instances.sh start`. Load the refreshed
+`APP_PUBLIC_IP` from the gitignored `infra/state.env` and reconnect SSH or update
+the demo endpoint/DNS as applicable. Run the loopback readiness check again.
+For the default app port, create the tunnel and check it from a second terminal:
+
+```bash
+source infra/state.env
+ssh -i "$KEY_PATH" -N -L 8080:127.0.0.1:8080 "ec2-user@$APP_PUBLIC_IP"
+# In a second terminal:
+curl -fsS http://127.0.0.1:8080/health/ready
+```
+
+On pull requests targeting `main`, `.github/workflows/ci-app.yml` builds the
+.NET 10 API and test project with Roslyn checks, runs unit tests, validates the
+EC2 Compose configurations, and builds the API Docker image.
