@@ -11,6 +11,13 @@ dist/
 .env
 .env.*
 !.env.example
+infra/config.env
+infra/state.env
+!infra/config.env.example
+infra/*.raw.json
+infra/*.raw.txt
+infra/raw-outputs/
+docs/07-verification/**/*.raw.*
 *.pem
 *.key
 *.p12

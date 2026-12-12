@@ -123,6 +123,12 @@ Cloud Operator (<OPERATOR_IP>/32)
 ssh -i "<PATH_TO_KEY.pem>" \
     -J "ec2-user@<EC2_APP_PUBLIC_IP>" \
     "ec2-user@<EC2_DB_PRIVATE_IP>"
+
+# Tip when using -o IdentitiesOnly=yes without ssh-agent:
+# Pass ProxyCommand explicitly so the identity file applies to both the bastion jump and private DB target
+ssh -i "<PATH_TO_KEY.pem>" -o IdentitiesOnly=yes \
+    -o ProxyCommand="ssh -i <PATH_TO_KEY.pem> -o IdentitiesOnly=yes -W %h:%p ec2-user@<EC2_APP_PUBLIC_IP>" \
+    "ec2-user@<EC2_DB_PRIVATE_IP>"
 ```
 
 - **Key Hygiene:** Using `ssh -J` (with `-i` resolved locally on the operator machine) ensures no `.pem` private key is ever stored on `unicircle-app-ec2`.
@@ -132,9 +138,9 @@ ssh -i "<PATH_TO_KEY.pem>" \
 
 ## 4. Security Group Matrices (`sg-app` & `sg-db`) & Traffic Flows
 
-AWS Security Groups are **stateful** (return traffic for any allowed inbound/outbound session is automatically permitted). Both Security Groups enforce least privilege with zero public database exposure.
+AWS Security Groups are **stateful** (return traffic for any allowed inbound/outbound session is automatically permitted). Both Security Groups enforce least privilege with zero public database exposure. Because AWS reserves the `sg-*` prefix for Security Group IDs and forbids it in `--group-name`, provisioning scripts use AWS GroupNames `unicircle-sg-app` and `unicircle-sg-db` while applying `Name=sg-app` and `Name=sg-db` tags to match [`architecture-initial.puml`](../05-diagrams/architecture-initial.puml).
 
-### 4.1 `sg-app` — Public App EC2 (`unicircle-app-ec2`)
+### 4.1 `sg-app` (AWS GroupName: `unicircle-sg-app`) — Public App EC2 (`unicircle-app-ec2`)
 
 #### Inbound Rules (`sg-app`)
 | Rule | Protocol / Port | Source | Purpose & Security Rationale |
@@ -154,7 +160,7 @@ AWS Security Groups are **stateful** (return traffic for any allowed inbound/out
 
 *(Note: Restricting outbound traffic on `sg-app` to the explicit rules above—rather than leaving the default `All traffic -> 0.0.0.0/0` rule—tightens egress posture. ACME HTTP-01 challenge validation arrives **inbound** on `80/tcp`, whereas outbound ACME registration/issuance uses `443/tcp` plus VPC DNS `53`. Optionally allow `UDP / 123 -> 169.254.169.123/32` (Amazon Time Sync Service) for AWS SigV4 clock accuracy, and scope outbound `80/tcp` narrowly only if a specific OS package mirror requires HTTP during bootstrap, documented in `infra/vpc/`.)*
 
-### 4.2 `sg-db` — Private DB EC2 (`unicircle-db-ec2`)
+### 4.2 `sg-db` (AWS GroupName: `unicircle-sg-db`) — Private DB EC2 (`unicircle-db-ec2`)
 
 #### Inbound Rules (`sg-db`)
 | Rule | Protocol / Port | Source | Purpose & Security Rationale |
@@ -234,7 +240,7 @@ echo "DB Private IPv4 (stable):    ${DB_PRIVATE_IP}"
 ### Step 4: Refresh `<OPERATOR_IP>/32` SSH Rule on `sg-app` (If Operator IP Changed)
 ```bash
 SG_APP_ID="$(aws ec2 describe-security-groups --region "$AWS_REGION" \
-  --filters 'Name=tag:Project,Values=CSE363' 'Name=group-name,Values=sg-app' \
+  --filters 'Name=tag:Project,Values=CSE363' 'Name=group-name,Values=unicircle-sg-app' \
   --query 'SecurityGroups[0].GroupId' --output text)"
 
 MY_IP="$(curl -fsS https://checkip.amazonaws.com)/32"
