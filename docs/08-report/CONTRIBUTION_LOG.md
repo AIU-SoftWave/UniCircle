@@ -42,3 +42,9 @@
 | `@Slim-Hady` | 1 | #12 docs(proposal): add EBS vs. S3 storage split & IAM LabInstanceProfile rationale (#4) |
 | `@muhammedhanii` | 1 | #14 docs(cost): add preliminary AWS cost estimate and update Proposal §5 |
 | `@yomnaElmenawy` | 1 | #11 docs(proposal): add Docker Compose deployment plan (#5) |
+
+### Milestone B Contributions
+
+| Date | Contributor | Lead Area | Contribution | Issue / evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-12 | Muhammed Hany (`@muhammedhanii`) | Automation & Cost | Authored the EC2 bootstrap, EBS Compose configurations, application CI and session recovery runbook. | [#25](https://github.com/AIU-SoftWave/UniCircle/issues/25) · [Bootstrap](../../infra/scripts/ec2-bootstrap.sh) · [EC2 runbook](../../infra/README.md#6-bootstrap-the-ec2-application-stack-issue-25) |
