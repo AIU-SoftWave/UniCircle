@@ -13,14 +13,14 @@ Implementation must satisfy **R1–R8** and pass all mandatory verification test
 
 | Requirement | Scope |
 | --- | --- |
-| **R1** | VPC & Network Isolation (custom VPC, IGW, public/private subnet or isolated internal tier, explicit route tables) |
-| **R2** | Containerized Multi-Tier Application on EC2 (reproducible Docker / Compose stack, health checks, restart policies) |
-| **R3** | Security Groups & Least Privilege (tight inbound rules, no public DB port, minimal administrative exposure) |
-| **R4** | Persistence & Backup/Restore (persistent storage via EBS volumes + verified snapshot/restore procedure) |
-| **R5** | Object Storage Integration (S3 bucket integration authenticated via EC2 `LabInstanceProfile`, no static keys) |
-| **R6** | Monitoring, Logging & Observability (container/app logs, health endpoints, CloudWatch metrics/logs or documented stack) |
-| **R7** | Cloud Automation CLI Scripting (AWS CLI v2 automation performing **3+ operations across 2+ AWS services**, safe error handling, zero hardcoded credentials) |
-| **R8** | Cleanup / Teardown & Cost Hygiene (tested teardown checklist/script leaving zero orphaned paid resources) |
+| **R1** | EC2: cloud compute and application delivery (Linux EC2, reachable endpoint, documented AMI/type/Region/AZ/bootstrap, necessary inbound ports only) |
+| **R2** | VPC & network isolation (custom VPC, public/private subnets, route tables, IGW, no NAT Gateway, private DB path) |
+| **R3** | IAM & access control (permission matrix, `LabInstanceProfile` / `LabRole`, least privilege, allowed/denied evidence, zero committed secrets) |
+| **R4** | EBS: persistent block storage and recovery (dedicated volume at `/mnt/db-data`, container/EC2 restart persistence, snapshot/restore) |
+| **R5** | S3: object storage, versioning and protected sharing (private versioned bucket, SSE, Block Public Access, presigned URLs, `LabInstanceProfile`) |
+| **R6** | Docker: complete multi-container solution (student Dockerfile, `compose.yaml`, two+ services, health checks, restart policy, image/runtime improvements) |
+| **R7** | AWS CLI and repeatable operations (AWS CLI v2, **3+ operations across 2+ AWS services**, reusable script, safe error handling, zero credentials) |
+| **R8** | Operations, reliability and cost awareness (metrics/logs/health, failure diagnosis/recovery, cost table, hidden charges, tested teardown) |
 
 **Mandatory Verification Tests (T1–T8):** Every test must be executed against the real environment and logged with timestamps, commands, expected vs. actual outcomes, and redacted output (see `cse363-verification-evidence` skill).
 
@@ -89,7 +89,7 @@ Agents MUST enforce these non-negotiable security controls at all times (see `.a
 - **Standard Labels:**
   - Areas: `area:architecture`, `area:aws-network`, `area:iam-storage`, `area:docker`, `area:automation-cost`, `area:qa-docs`, `area:app`, `area:bonus-mcp`
   - Requirements & Verification: `req:R1-ec2` .. `req:R8-ops-cost`, `verify:T1-T8`
-  - The live requirement labels retain legacy numbering: `req:R1-ec2` maps to Section 1 R2 (Containerized Multi-Tier Application on EC2), and `req:R2-vpc` maps to Section 1 R1 (VPC & Network Isolation). Use the Section 1 requirement scope, not these two label numbers, when tagging issues.
+  - The live requirement labels use the same numbering as the official CSE363 specification and the Section 1 table (`req:R1-ec2` = R1 EC2, `req:R2-vpc` = R2 VPC, `req:R3-iam` = R3 IAM, etc.). If a label or older document conflicts, the official `CSE363_Cloud_Computing_Project_Updated.pdf` §5 and the Section 1 table take precedence.
   - Type & Priority: `type:docs`, `type:adr`, `type:diagram`, `type:infra`, `type:feature`, `type:test`, `priority:P0-blocker`, `priority:P1-core`, `priority:P2-bonus`
 - **Standard Milestones:** `M0: Repo Bootstrap & Team Onboarding`, `M1: Milestone A — Proposal & Architecture Approval`, `M2: Milestone B — Technical Checkpoint`, `M3: Milestone C — Core Final Submission & T1-T8`, `M4: Bonus — AI Agent & Remote MCP Integration`.
 - **Native Issue Dependencies (`blocked_by`):** Whenever an issue depends on another issue (e.g., compilation blocked by section PRs, implementation blocked by an ADR, or verification blocked by deployment), **MUST** link them using GitHub's native Issue Dependencies API so blockers display in Issues and Project V2:
@@ -132,7 +132,7 @@ Delegate or adopt these review personas at milestone gates and before merging PR
 | Persona | Path | Responsibility |
 | --- | --- | --- |
 | **Architecture & ADR Reviewer** | `.agents/agents/architecture-adr-reviewer.md` | Audits BRD/SRS alignment, 7-field ADR quality (`<= 1 page`, evidence tags), stack-agnostic discipline, and PNG architecture/cloud diagrams |
-| **Cloud Security Reviewer** | `.agents/agents/cloud-security-reviewer.md` | Audits R1–R5 network/IAM isolation, AWS Academy Learner Lab compliance, zero-secrets hygiene, Compose security, and Bonus MCP per-user auth & input validation |
+| **Cloud Security Reviewer** | `.agents/agents/cloud-security-reviewer.md` | Audits R1–R6 compute, network, IAM, storage and container security, AWS Academy Learner Lab compliance, zero-secrets hygiene, and Bonus MCP per-user auth & input validation |
 | **QA & Evidence Verifier** | `.agents/agents/qa-evidence-verifier.md` | Audits T1–T8 + Bonus evidence completeness, reproducibility, secret redaction, and Proposal (1–2p) / Report (5–10p) page limits |
 
 ### Scoped Guardrail Rules (`.agents/rules/`)

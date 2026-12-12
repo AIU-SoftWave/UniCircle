@@ -9,15 +9,17 @@
 
 | Test ID | CSE363 Scope / Requirement | Test Title | Status (`Pending / Pass / Fail`) | Last Run Date | Executed By | Evidence Reference |
 | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| **T1** | `R1` | Primary End-to-End User Workflow 1 | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T2** | `R1`, `R2` | Secondary Workflow 2 & Containerized Stack Health | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T3** | `R3`, `R4` | EBS Persistence Across Container & Instance Restart | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T4** | `R4` | S3 Object Upload, Storage & Retrieval Verification | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T5** | `R5` | HTTPS/TLS Enforcement & Network/Port Isolation | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T6** | `R6` | Health Checks, Structured Logs & Observability | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T7** | `R7` | Learner Lab Resource Hygiene & Cost/Teardown Audit | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T8** | `R6`, `R4` | Failure Injection & Recovery Simulation | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **M4** | *Bonus (Optional)* | Authenticated MCP Workflow & Security Boundary Check | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T1** | `R1` | Reachability: deployed EC2 application reached and a workflow completed | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T2** | `R6` | Container Cooperation: Compose services communicate; status, logs and health shown | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T3** | `R4`, `R6` | Persistence: data survives container recreation (`restart` / `down` + `up` without `-v`) | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T4** | `R5` | Storage Protection: S3 version history and controlled access (presigned URL / role) | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T5** | `R4` | Recovery: EBS snapshot restored to a new volume and data integrity verified | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T6** | `R2`, `R3` | Security: network boundary (1 allowed / 2 blocked paths) and IAM permission evidence | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T7** | `R7` | Automation: AWS CLI v2 operations and a reusable script (3+ ops / 2+ services) | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T8** | `R8` | Operational Failure: diagnose a stopped/unhealthy container and restore service | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **Bonus 1–4** | *Bonus (Optional)* | Remote MCP transport/boundary, per-user auth, agent workflow, live client proof | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+
+> These test definitions follow the official `CSE363_Cloud_Computing_Project_Updated.pdf` §8. Schedule teardown/cost evidence under `R8` using `T7` CLI output; `T8` is the operational-failure/recovery test, not the teardown test.
 
 ---
 

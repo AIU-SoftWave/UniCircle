@@ -4,7 +4,7 @@
 - **Reviewers:** `@AbooSalh`, `@Slim-Hady`, `@yomnaElmenawy`, `@muhammedhanii`
 - **Date:** `2026-12-10`
 - **Status:** `Milestone 2 Architecture Specification (Pre-Scripting)`
-- **Scope:** Core `R1` (EC2 Compute), `R2` (Custom VPC & Network Isolation), `R3` (Least-Privilege Security Groups) · Planned Verification: `T1`, `T6`
+- **Scope:** Core `R1` (EC2 Compute), `R2` (Custom VPC, Network & Security-Group Isolation), `R3` (IAM Access Control) · Planned Verification: `T1`, `T6`
 - **Related Artifacts:**
   - [Initial AWS Architecture Diagram](../05-diagrams/architecture-initial.png) ([PlantUML source](../05-diagrams/architecture-initial.puml))
   - [ADR-000: Application Tech Stack (Proposed)](../04-adr/ADR-000-tech-stack.md)
@@ -54,7 +54,7 @@ If AWS Academy Learner Lab restrictions block private-subnet provisioning, the a
 | **Region & AZ** | `us-east-1` (primary) · `us-east-1a` | Learner Lab allowed region; single AZ avoids cross-AZ charges and simplifies EBS attachment. |
 | **DNS Settings** | `enableDnsSupport = true`, `enableDnsHostnames = true` | Required for VPC-internal DNS resolution, AWS service endpoints, and S3 Gateway VPC Endpoint routing. |
 | **Internet Gateway** | `unicircle-igw` (attached to `unicircle-vpc`) | Enables public ingress/egress exclusively for `unicircle-public-subnet`. |
-| **Mandatory Tags** | `Project=CSE363`, `ManagedBy=cli`, `Name=<resource-name>`, `Role=<vpc\|app\|db\|network>` | Enables deterministic discovery, IP refresh, and zero-orphan `R8`/`T8` teardown audits. |
+| **Mandatory Tags** | `Project=CSE363`, `ManagedBy=cli`, `Name=<resource-name>`, `Role=<vpc\|app\|db\|network>` | Enables deterministic discovery, IP refresh, and zero-orphan `R8`/`T7` teardown audits. |
 
 ### 2.2 Subnet Allocation
 

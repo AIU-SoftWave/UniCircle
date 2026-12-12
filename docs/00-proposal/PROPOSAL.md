@@ -31,7 +31,7 @@ Campus student families (Sports, Job Fairs, Hackathons, tech/cultural clubs) cur
 
 - **App Host — EC2 #1 (Public Subnet, `compose.yaml`):** Runs the **Reverse Proxy** (sole public entry point on HTTPS `443`; port `80` redirects to HTTPS, routing web/API to App and `/mcp` to MCP), the **Application** container (custom `Dockerfile`, S3 via `LabInstanceProfile`), and the optional **M4 MCP Server** on an isolated internal network calling the App HTTP API only.
 - **DB Host — EC2 #2 (Private Subnet, No Public IP):** Runs the **Database** container bound only to the host's private IP; `sg-db` allows traffic solely from `sg-app`. With no NAT Gateway, images are delivered offline (`docker save` → S3 gateway VPC endpoint → `docker load`) or via pre-built AMI, with data bind-mounted to EBS (`/mnt/db-data`).
-- **Hardening, Ops & Fallback:** Every service defines `healthcheck` and `restart: unless-stopped`; secrets stay in untracked `.env` (`.env.example` in Git); planned **multi-stage build** + **non-root user** with before/after image size metrics (`R2`); fast `docker compose up -d` recovery after 4h lab resets. **Fallback:** if the private DB host is blocked in the lab, the DB container moves onto EC2 #1's internal Compose network (single-EC2 core design).
+- **Hardening, Ops & Fallback:** Every service defines `healthcheck` and `restart: unless-stopped`; secrets stay in untracked `.env` (`.env.example` in Git); planned **multi-stage build** + **non-root user** with before/after image size metrics (`R6`); fast `docker compose up -d` recovery after 4h lab resets. **Fallback:** if the private DB host is blocked in the lab, the DB container moves onto EC2 #1's internal Compose network (single-EC2 core design).
 
 ## 5. Preliminary AWS Cost & Risk Table
 

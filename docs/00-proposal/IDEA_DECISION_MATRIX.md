@@ -40,10 +40,10 @@ Every teammate owns **one primary Lead Area** while contributing across issues/P
 | Lead Area | Primary Ownership & Deliverables | Assigned Member | GitHub Handle | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Area 1 — Solution Architect & Researcher** | Repo governance, ADRs (`docs/04-adr/`), PlantUML PNG diagrams (`docs/05-diagrams/`), AWS design review | Team Leader | `@AbooSalh` | **Assigned** |
-| **Area 2 — Application Engineering** | Core web app workflows (`R1`), SRS (`docs/02-srs/`), API contracts, synthetic seed data | *TBD via Issue #3* | *TBD* | Open |
-| **Area 3 — Containerization & Compose** | Multi-service `Dockerfile`s, `compose.yaml`, healthchecks, non-root hardening (`R2`) | *TBD via Issue #3* | *TBD* | Open |
-| **Area 4 — AWS Cloud, Storage & HTTPS** | EC2 (`LabInstanceProfile`), EBS mount, S3 integration, reverse proxy & TLS (`R3–R5`, `R7`) | *TBD via Issue #3* | *TBD* | Open |
-| **Area 5 — QA, Verification & Resilience** | Test suite, `T1–T8` verification records (`docs/07-verification/`), T8 failure simulation (`R6`) | *TBD via Issue #3* | *TBD* | Open |
+| **Area 2 — Application Engineering** | Core web app workflows (`R1`, `R6`), SRS (`docs/02-srs/`), API contracts, synthetic seed data | *TBD via Issue #3* | *TBD* | Open |
+| **Area 3 — Containerization & Compose** | Multi-service `Dockerfile`s, `compose.yaml`, healthchecks, non-root hardening (`R6`) | *TBD via Issue #3* | *TBD* | Open |
+| **Area 4 — AWS Cloud, Storage & HTTPS** | EC2 (`LabInstanceProfile`), VPC/SG, EBS mount, S3 integration, reverse proxy & TLS (`R1`–`R5`, `R7`) | *TBD via Issue #3* | *TBD* | Open |
+| **Area 5 — QA, Verification & Resilience** | Test suite, `T1–T8` verification records (`docs/07-verification/`), T8 failure simulation (`R8`) | *TBD via Issue #3* | *TBD* | Open |
 | **Area 6 — Documentation, Report & Slides** | Proposal polish, final report, slides, `CONTRIBUTION_LOG.md`, `AI_DECLARATION.md` (`R8`) | *TBD via Issue #3* | *TBD* | Open |
 
 > **Team Roster Pending Area Assignment (Issue #3):** `@yomnaElmenawy`, `@Omaral-Mukhtar`, `@muhammedhanii`, `@Slim-Hady`, `@Sondous-Adel`.

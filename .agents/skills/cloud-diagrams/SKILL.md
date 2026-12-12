@@ -18,10 +18,10 @@ Author crisp, print-friendly, offline-safe PlantUML diagrams for **AWS infrastru
 
 Every logical AWS architecture diagram for CSE363 (Figure 1) MUST clearly depict:
 1. **Actors / Clients:** End Users, Cloud Operator (CLI/SSH), and — if Bonus is included — AI Agent and Claude Code / Codex MCP Clients.
-2. **Network Boundaries (R1, R3):** AWS Region (`us-east-1` or `us-west-2`), Custom VPC, Internet Gateway (IGW), Public Subnet (and Private Subnet if deployed, with **no NAT Gateway**), and Security Group boundaries with explicit allowed ports/protocols.
-3. **Compute & Containers (R2):** EC2 Instance with attached **`LabInstanceProfile` (`LabRole`)**, containerized multi-tier services, and the internal Docker network showing that the **Database port is never published** to the host or Internet.
+2. **Network Boundaries (R2, R3):** AWS Region (`us-east-1` or `us-west-2`), Custom VPC, Internet Gateway (IGW), Public Subnet (and Private Subnet if deployed, with **no NAT Gateway**), and Security Group boundaries with explicit allowed ports/protocols.
+3. **Compute & Containers (R1, R6):** EC2 Instance with attached **`LabInstanceProfile` (`LabRole`)**, containerized multi-tier services, and the internal Docker network showing that the **Database port is never published** to the host or Internet.
 4. **Storage & Persistence (R4, R5):** Attached EBS Volume (`gp3`) + EBS Snapshots for backup/restore, and Amazon S3 (private bucket accessed via `LabInstanceProfile`).
-5. **Observability (R6):** Logging / metrics destination (e.g., CloudWatch Logs/Metrics or ADR-approved stack).
+5. **Observability (R8):** Logging / metrics destination (e.g., CloudWatch Logs/Metrics or ADR-approved stack).
 6. **Bonus Trust Boundary (if applicable):** Reverse Proxy / HTTPS ingress, Remote MCP Server calling **Application API only** (explicitly separated from the Database network), and per-user auth flow.
 
 ## Workflow

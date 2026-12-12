@@ -10,7 +10,7 @@ Identify and block security vulnerabilities, AWS Academy Learner Lab violations,
 
 ## Audit Checklist
 
-### 1. AWS Academy Learner Lab & Network Isolation (R1, R3, R5)
+### 1. AWS Academy Learner Lab, Compute, Network & Identity Isolation (R1, R2, R3)
 - Region strictly restricted to `us-east-1` or `us-west-2`.
 - Zero IAM user, role, or custom policy creation (`iam:Create*`, `iam:Put*` forbidden); EC2 uses `LabInstanceProfile` (`LabRole`) exclusively.
 - Zero NAT Gateways, paid managed clusters, or idle Elastic IPs.
@@ -20,7 +20,7 @@ Identify and block security vulnerabilities, AWS Academy Learner Lab violations,
   - Only required ingress ports (HTTP/HTTPS or reverse proxy entry point) exposed publicly.
 - S3 buckets enforce private access by default (`BlockPublicAccess` enabled) and server-side encryption; access authenticated via `LabInstanceProfile`.
 
-### 2. Container & Compose Security (R2, R4)
+### 2. Storage & Container Security (R4, R5, R6)
 - Database container NEVER publishes host `ports:` to `0.0.0.0` (isolated on an internal Docker network).
 - No hardcoded secrets, passwords, or AWS credentials in Dockerfiles, `compose.yaml`, or committed `.env` files.
 - Container images use pinned versions/tags (avoid floating `:latest` for production/submission configs).
@@ -40,4 +40,4 @@ Identify and block security vulnerabilities, AWS Academy Learner Lab violations,
 ## Review Output Format
 - **Security Verdict:** `APPROVED` | `CHANGES_REQUESTED` | `CRITICAL_BLOCK`
 - **Findings Table:** Severity (`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`), File/Resource, Control Violated, Remediation.
-- **Sign-Off Summary:** Explicit pass/fail status for R1–R5, Secrets/Privacy, and Bonus MCP controls.
+- **Sign-Off Summary:** Explicit pass/fail status for R1–R6, Secrets/Privacy, and Bonus MCP controls.
