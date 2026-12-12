@@ -1,8 +1,9 @@
-services:
-  db:
-    volumes:
-      - type: bind
-        source: /mnt/db-data/postgres
-        target: /var/lib/postgresql/data
-        bind:
-          create_host_path: false
+# Reuse the service mount in compose.yaml with a separate EBS-backed volume.
+volumes:
+  db_data: !override
+    name: unicircle_ec2_db_data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/db-data/postgres
