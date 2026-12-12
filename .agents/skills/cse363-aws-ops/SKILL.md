@@ -89,9 +89,9 @@ Follow this reproducible workflow for R4 persistence and T5 backup/restore verif
    - Record redacted evidence under `T5` using `.agents/skills/cse363-verification-evidence/SKILL.md`.
 5. **Cleanup Temporary Test Volumes/Snapshots:** Detach and delete any temporary verification volumes immediately after `T5` completes.
 
-## 4. Tested Teardown & Cleanup Checklist (R8 / T8)
+## 4. Tested Teardown & Cleanup Checklist (R8 / T7 automation evidence)
 
-Execute teardown in **reverse dependency order** and capture verification output for `T8`:
+Execute teardown in **reverse dependency order** and capture verification output for the `R8` cleanup checklist. The CLI audit is `T7` automation evidence; `T8` remains the operational-failure/recovery test.
 
 1. **Terminate EC2 Instances** tagged `Project=CSE363` and wait (`aws ec2 wait instance-terminated`).
 2. **Delete Unattached EBS Volumes & Snapshots** tagged `Project=CSE363` (`delete-volume`, `delete-snapshot`).
@@ -103,4 +103,4 @@ Execute teardown in **reverse dependency order** and capture verification output
    - Delete Subnets
    - Detach & delete Internet Gateway (`detach-internet-gateway`, `delete-internet-gateway`)
    - Delete VPC (`delete-vpc`)
-6. **Post-Cleanup Audit (Mandatory for T8):** Run `describe-instances`, `describe-volumes`, `describe-snapshots --owner-ids self`, `describe-vpcs`, and `s3api list-buckets` filtered for `Project=CSE363` and verify zero orphaned resources remain.
+6. **Post-Cleanup Audit (Mandatory for the `R8` cleanup checklist; attach to `T7` CLI evidence):** Run `describe-instances`, `describe-volumes`, `describe-snapshots --owner-ids self`, `describe-vpcs`, and `s3api list-buckets` filtered for `Project=CSE363` and verify zero orphaned resources remain.

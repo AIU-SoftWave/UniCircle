@@ -84,7 +84,7 @@ rectangle "AWS Cloud (us-east-1 or us-west-2 — AWS Academy Learner Lab)" as aw
   rectangle "AWS Managed Services (Authenticated via LabInstanceProfile)" as awsServices #FFFBEB;line:B45309 {
     storage "Amazon S3 Bucket\n(Private, SSE — R5 Objects & Backups)" as s3
     storage "EBS Snapshots\n(R4 / T5 Backup & Restore)" as ebsSnap
-    component "Amazon CloudWatch\n(R6 Logs & Metrics)" as cw #FFFFFF;line:B45309
+    component "Amazon CloudWatch\n(R8 Logs & Metrics)" as cw #FFFFFF;line:B45309
   }
 }
 
@@ -108,7 +108,7 @@ ebs ..> ebsSnap : Snapshot / Restore (R4, T5)
 
 ' AWS service integration via LabInstanceProfile
 appTier --> s3 : S3 API via LabInstanceProfile (R5)
-ec2 --> cw : Logs & Metrics (R6)
+ec2 --> cw : Logs & Metrics (R8)
 
 ' Layout alignment
 pubSubnet -[hidden]right- privSubnet

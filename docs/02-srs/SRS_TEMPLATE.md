@@ -31,14 +31,14 @@
 
 | NFR ID | CSE363 Req | Category | Specification & Target |
 | :--- | :---: | :--- | :--- |
-| **NFR-01** | `R1` | Usability & Functionality | End-to-end web workflows responsive and usable with synthetic seed data |
-| **NFR-02** | `R2` | Containerization | Reproducible multi-service container build & single-command local Compose startup |
-| **NFR-03** | `R3` | Cloud Hosting | Deployed on AWS EC2 (`us-east-1`/`us-west-2`) using `LabInstanceProfile` |
-| **NFR-04** | `R4` | Data Durability | Database persisted on EBS volume; binary assets stored in Amazon S3 |
-| **NFR-05** | `R5` | Security & TLS | Public traffic served via reverse proxy over HTTPS; DB/internal ports private; zero committed secrets |
-| **NFR-06** | `R6` | Observability & Resilience | Container healthchecks, accessible logs, and verified recovery from simulated failure (`T8`) |
-| **NFR-07** | `R7` | Cost & Lifecycle | Zero paid networking extras (no NAT GW/unused EIPs) and verified teardown procedure |
-| **NFR-08** | `R8` | Maintainability & Docs | Complete ADRs, PNG diagrams, runbooks, verification logs, and contribution/AI records |
+| **NFR-01** | `R1` | EC2 Compute & Application Delivery | Linux EC2 (`us-east-1`/`us-west-2`) with a reachable endpoint, documented AMI/type/Region/AZ/bootstrap, and only necessary inbound ports |
+| **NFR-02** | `R2` | VPC & Network Isolation | Custom VPC with public/private subnets, route tables, IGW, no NAT Gateway, and a private database path with verified blocked paths |
+| **NFR-03** | `R3` | IAM & Access Control | `LabInstanceProfile` / `LabRole` with an IAM permission matrix, allowed/denied evidence, and zero committed secrets |
+| **NFR-04** | `R4` | EBS Persistence & Recovery | Dedicated EBS volume mounted at `/mnt/db-data`, persistence across container/EC2 restarts, and verified snapshot/restore |
+| **NFR-05** | `R5` | S3 Object Storage & Protected Sharing | Private versioned bucket, SSE, Block Public Access, presigned URLs, and `LabInstanceProfile` access |
+| **NFR-06** | `R6` | Docker Multi-Container Solution | Student Dockerfile(s), `compose.yaml` with 2+ services, health checks, restart policy, and image/runtime improvements |
+| **NFR-07** | `R7` | AWS CLI & Repeatable Operations | AWS CLI v2 automation with 3+ operations across 2+ services, a reusable script, safe error handling, and zero credentials |
+| **NFR-08** | `R8` | Operations, Reliability & Cost Awareness | Health/logs/metrics evidence, failure diagnosis/recovery, a cost table, hidden-charge analysis, and tested teardown |
 
 ---
 
@@ -65,7 +65,8 @@
 
 | Method | Path | Auth Required | Purpose | Success / Error Codes |
 | :--- | :--- | :---: | :--- | :--- |
-| `GET` | `/health` | No | Liveness / readiness check | `200`, `503` |
+| `GET` | `/health` | No | Liveness (no database call) | `200` |
+| `GET` | `/health/ready` | No (internal only) | Readiness (database connectivity) | `200`, `503` |
 | `POST` | `/api/...` | Yes | *[TBD]* | `201`, `400`, `401`, `403` |
 | `GET` | `/api/...` | Yes | *[TBD]* | `200`, `401`, `404` |
 
@@ -91,9 +92,11 @@ Mandatory architectural constraints for any M4 MCP tools:
 | Req ID | CSE363 Core / Bonus | ADR Reference | Implementation Module / PR | Verification Test (`T1`–`T8`) |
 | :--- | :---: | :--- | :--- | :---: |
 | `FR-01` | `R1` | `ADR-001` | *TBD* | `T1` |
-| `FR-02` | `R1` | `ADR-001` | *TBD* | `T2` |
-| `NFR-04` | `R4` | `ADR-002` | *TBD* | `T3`, `T4` |
-| `NFR-05` | `R5` | `ADR-003` | *TBD* | `T5` |
-| `NFR-06` | `R6` | `ADR-004` | *TBD* | `T6`, `T8` |
-| `NFR-07` | `R7` | `ADR-004` | *TBD* | `T7` |
-| `Bonus` | `M4` | `ADR-005` | *TBD* | `Bonus Test` |
+| `NFR-02` | `R2` | `ADR-001` | *TBD* | `T6` |
+| `NFR-03` | `R3` | `ADR-001` | *TBD* | `T6` |
+| `NFR-04` | `R4` | `ADR-002` | *TBD* | `T3`, `T5` |
+| `NFR-05` | `R5` | `ADR-002` | *TBD* | `T4` |
+| `NFR-06` | `R6` | `ADR-000` | *TBD* | `T2`, `T3` |
+| `NFR-07` | `R7` | *TBD* | *TBD* | `T7` |
+| `NFR-08` | `R8` | *TBD* | *TBD* | `T2`, `T7`, `T8` |
+| `Bonus` | `M4` | `ADR-005` | *TBD* | `Bonus 1–4` |

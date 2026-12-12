@@ -244,6 +244,18 @@ else
   log "Reusing existing private route table: ${PRIVATE_RTB_ID}"
 fi
 
+# Explicitly strip any stale 0.0.0.0/0 default route from rtb-private to enforce local-only isolation
+# shellcheck disable=SC2016
+STALE_DEFAULT_ROUTE="$(aws ec2 describe-route-tables \
+  --region "${AWS_REGION}" \
+  --route-table-ids "${PRIVATE_RTB_ID}" \
+  --query 'RouteTables[0].Routes[?DestinationCidrBlock==`0.0.0.0/0`].DestinationCidrBlock' --output text)"
+if [[ -n "${STALE_DEFAULT_ROUTE}" && "${STALE_DEFAULT_ROUTE}" != "None" ]]; then
+  log "Removing stale 0.0.0.0/0 route from private route table ${PRIVATE_RTB_ID}..."
+  aws ec2 delete-route --region "${AWS_REGION}" \
+    --route-table-id "${PRIVATE_RTB_ID}" --destination-cidr-block "0.0.0.0/0"
+fi
+
 PRIV_ASSOC="$(aws ec2 describe-route-tables \
   --region "${AWS_REGION}" \
   --route-table-ids "${PRIVATE_RTB_ID}" \
