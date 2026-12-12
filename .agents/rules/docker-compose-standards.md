@@ -17,6 +17,10 @@ All container definitions and Compose files MUST follow these standards regardle
 1. **Database Port NEVER Published to Host or Internet:**
    - Database services MUST NOT declare host-bound `ports:` mappings (e.g., never `"5432:5432"`, `"3306:3306"`, `"27017:27017"`, or `"0.0.0.0:<port>:<port>"`).
    - Use `expose:` (documentation/internal only) or omit `ports:` entirely, and attach the database exclusively to an isolated internal Docker network (e.g., `backend_net` with `internal: true` where possible).
+   - **Only exception — two-EC2 topology, DB host only:** the Compose file that runs on the private DB EC2 (`unicircle-db-ec2`, no public IPv4) MAY publish the database port **bound to that host's private VPC IPv4 only**, taken from an untracked `.env` variable, e.g. `ports: ["${DB_BIND_IP:?set DB_BIND_IP}:${DB_PORT:-5432}:5432"]` with `DB_BIND_IP=<EC2_DB_PRIVATE_IP>` (`10.0.2.x`). All of these MUST hold:
+     - Never bind to `0.0.0.0`, `::`, a public IP, or omit the host IP (a bare `"5432:5432"` binds every interface).
+     - `sg-db` allows `<DB_PORT>/tcp` from `sg-app` only (SG-to-SG; zero `0.0.0.0/0` or `::/0` rules), and `sg-app` has zero DB port rules.
+     - The app-tier Compose file and the single-EC2 fallback still publish no DB port (App-to-DB stays on the internal Compose network).
 
 2. **Network Segmentation:**
    - Separate public-facing ingress/proxy/app tiers (`edge_net` / `app_net`) from internal persistence tiers (`data_net`).
