@@ -1,6 +1,6 @@
 # UniCircle API — vertical slice (Issue #23)
 
-ASP.NET Core 8 Minimal API + PostgreSQL 16, following the **Proposed** `ADR-000`
+ASP.NET Core 10 (LTS) Minimal API + PostgreSQL 16, following the **Accepted** `ADR-000`
 and `docs/02-srs/SRS.md`. Database access uses plain SQL through `Npgsql`.
 
 > **Status:** Milestone B vertical slice. Authentication is **not enforced yet**
@@ -45,7 +45,7 @@ docker run -d --name unicircle-db --network unicircle-dev \
 docker run --rm -it --network unicircle-dev -p 127.0.0.1:8080:8080 -v "$PWD:/src" -w /src/UniCircle.Api \
   -e DB_HOST=unicircle-db -e DB_NAME=app_db -e DB_USER=app_user \
   -e DB_PASSWORD=change_me_local_only -e SEED_SAMPLE_DATA=true \
-  mcr.microsoft.com/dotnet/sdk:8.0 dotnet run
+  mcr.microsoft.com/dotnet/sdk:10.0 dotnet run
 ```
 
 The database container publishes no port; only the API is reachable, on `127.0.0.1:8080`.
@@ -64,5 +64,5 @@ curl -s "localhost:8080/api/activities?family_id=00000000-0000-4000-8000-0000000
 ## Tests
 
 ```bash
-docker run --rm -v "$PWD:/src" -w /src/UniCircle.Api.Tests mcr.microsoft.com/dotnet/sdk:8.0 dotnet test
+docker run --rm -v "$PWD:/src" -w /src/UniCircle.Api.Tests mcr.microsoft.com/dotnet/sdk:10.0 dotnet test
 ```

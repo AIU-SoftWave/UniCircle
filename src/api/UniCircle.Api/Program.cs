@@ -9,7 +9,7 @@ using UniCircle.Api.Http;
 var builder = WebApplication.CreateBuilder(args);
 
 // All settings come from environment variables (see .env.example). No secrets in code.
-// HTTP_PORTS is the .NET 8 container convention (all interfaces, non-root friendly port).
+// HTTP_PORTS is the .NET (8+) container convention (all interfaces, non-root friendly port).
 builder.WebHost.UseSetting(WebHostDefaults.HttpPortsKey, builder.Configuration["APP_PORT"] ?? "8080");
 
 builder.Services.AddSingleton(_ =>
