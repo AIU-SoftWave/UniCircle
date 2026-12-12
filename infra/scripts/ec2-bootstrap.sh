@@ -100,9 +100,8 @@ fi
 
 compose_supported() {
   local version="${1#v}"
-  [[ "$version" =~ ^[0-9]+.[0-9]+.[0-9]+(+[-.[:alnum:]]+)?$ ]] || return 1
-  [[ "$(printf '%s
-' "$compose_minimum" "${version%%+*}" | sort -V | sed -n '1p')" == "$compose_minimum" ]]
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\+[-.[:alnum:]]+)?$ ]] || return 1
+  [[ "$(printf '%s\n' "$compose_minimum" "${version%%+*}" | sort -V | sed -n '1p')" == "$compose_minimum" ]]
 }
 
 if ! compose_version="$(sudo docker compose version --short 2>/dev/null)" ||
@@ -178,15 +177,10 @@ if [[ "$role" != app ]]; then
   fi
   sudo install -d -m 0755 /etc/systemd/system/docker.service.d
   {
-    printf '[Unit]
-RequiresMountsFor=%s
-ConditionPathIsMountPoint=%s
-' "$data_mount" "$data_mount"
+    printf '[Unit]\nRequiresMountsFor=%s\nConditionPathIsMountPoint=%s\n' "$data_mount" "$data_mount"
     if [[ "$role" == db ]]; then
       # Docker restores the private-IP port binding after the network is online.
-      printf 'Wants=network-online.target
-After=network-online.target
-'
+      printf 'Wants=network-online.target\nAfter=network-online.target\n'
     fi
   } | sudo tee /etc/systemd/system/docker.service.d/unicircle-ebs.conf >/dev/null
   sudo systemctl daemon-reload
