@@ -10,6 +10,7 @@ env_file=""
 db_ip=""
 offline=false
 data_mount=/mnt/db-data
+compose_minimum=2.24.4
 compose_release=v2.39.4
 
 usage() {
@@ -19,6 +20,7 @@ Usage: ec2-bootstrap.sh [--role single|app|db] [--branch BRANCH]
                         [--offline]
 
 Defaults: single, main, ~/unicircle, and CHECKOUT/.env (mode 600 or 400).
+Pass --env-file with an existing private env file on first deployment.
 For app, --db-ip is the private DB EC2 IPv4. For db, use this host's
 private IPv4. The db and single roles require the dedicated /mnt/db-data mount.
 --offline is for db with a preloaded Docker image and an existing checkout.
@@ -68,6 +70,9 @@ source /etc/os-release
 exec 9>"$HOME/.unicircle-bootstrap.lock"
 flock --nonblock 9 || die "Another UniCircle bootstrap is running on this host."
 checkout="$(realpath -m -- "$checkout")"
+if [[ -z "$env_file" && ! -e "$checkout/.git" ]]; then
+  die "First deployment requires --env-file pointing to a prepared private env file."
+fi
 env_file="$(realpath -m -- "${env_file:-$checkout/.env}")"
 [[ -f "$env_file" && -r "$env_file" ]] || die "Prepare a private env file first, or pass --env-file."
 case "$(stat -c '%a' -- "$env_file")" in
@@ -93,8 +98,17 @@ if ! command -v git >/dev/null || ! command -v docker >/dev/null; then
   sudo dnf install -y docker git
 fi
 
-if ! sudo docker compose version >/dev/null 2>&1; then
-  [[ "$offline" == false ]] || die "Preinstall the Docker Compose plugin on the private DB host."
+compose_supported() {
+  local version="${1#v}"
+  [[ "$version" =~ ^[0-9]+.[0-9]+.[0-9]+(+[-.[:alnum:]]+)?$ ]] || return 1
+  [[ "$(printf '%s
+' "$compose_minimum" "${version%%+*}" | sort -V | sed -n '1p')" == "$compose_minimum" ]]
+}
+
+if ! compose_version="$(sudo docker compose version --short 2>/dev/null)" ||
+  ! compose_supported "$compose_version"; then
+  [[ "$offline" == false ]] ||
+    die "Offline DB requires Docker Compose >= $compose_minimum (found ${compose_version:-none}). Update the AMI or staged plugin."
   case "$(uname -m)" in
     x86_64) compose_sha=7af95166a730b87e172d4fc9aefea8725d3c6c7327d59149267b452114ddb7d4 ;;
     aarch64) compose_sha=49082844b87f03cdcd5f5bbef1ba8c9c897b7a2dfb80cea18d61ec8ca6117e0c ;;
@@ -108,17 +122,33 @@ if ! sudo docker compose version >/dev/null 2>&1; then
   printf '%s  %s\n' "$compose_sha" "$compose_asset" | sha256sum --check --status ||
     die "Compose download failed SHA-256 verification."
   sudo install -Dm755 -- "$compose_asset" /usr/local/lib/docker/cli-plugins/docker-compose
+  if ! compose_version="$(sudo docker compose version --short 2>/dev/null)" ||
+    ! compose_supported "$compose_version"; then
+    die "Docker selected Compose ${compose_version:-none} after installation. Check for a plugin shadowing $compose_release."
+  fi
 fi
 
 if [[ "$branch" == -* ]] || ! git check-ref-format "refs/heads/$branch"; then
   die "Invalid Git branch."
 fi
 if [[ -e "$checkout/.git" ]]; then
-  [[ "$(git -C "$checkout" symbolic-ref --quiet --short HEAD)" == "$branch" ]] ||
+  if ! current_branch="$(git -C "$checkout" symbolic-ref --quiet --short HEAD)" ||
+    [[ "$current_branch" != "$branch" ]]; then
     die "The checkout must already be on branch $branch."
-  [[ -z "$(git -C "$checkout" status --porcelain)" ]] || die "The checkout has local changes."
+  fi
+  if ! checkout_status="$(git -C "$checkout" status --porcelain)" ||
+    [[ -n "$checkout_status" ]]; then
+    die "The checkout must be readable and have no local changes."
+  fi
   if [[ "$offline" == false ]]; then
-    [[ "$(git -C "$checkout" remote get-url origin)" == "$repo_url" ]] || die "Unexpected origin in checkout."
+    if ! origin="$(git -C "$checkout" remote get-url origin)"; then
+      die "The checkout needs an origin pointing to UniCircle."
+    fi
+    origin="${origin,,}"
+    case "${origin%.git}" in
+      https://github.com/aiu-softwave/unicircle|git@github.com:aiu-softwave/unicircle|ssh://git@github.com/aiu-softwave/unicircle) ;;
+      *) die "Unexpected origin in checkout. Use the UniCircle GitHub repository." ;;
+    esac
     git -C "$checkout" fetch --no-tags origin "refs/heads/$branch"
     git -C "$checkout" merge --ff-only FETCH_HEAD
     [[ "$(git -C "$checkout" rev-parse HEAD)" == "$(git -C "$checkout" rev-parse FETCH_HEAD)" ]] ||
@@ -147,11 +177,18 @@ if [[ "$role" != app ]]; then
     sudo install -d -m 0700 -- "$data_mount/postgres"
   fi
   sudo install -d -m 0755 /etc/systemd/system/docker.service.d
-  sudo tee /etc/systemd/system/docker.service.d/unicircle-ebs.conf >/dev/null <<EOF
-[Unit]
-RequiresMountsFor=$data_mount
-ConditionPathIsMountPoint=$data_mount
-EOF
+  {
+    printf '[Unit]
+RequiresMountsFor=%s
+ConditionPathIsMountPoint=%s
+' "$data_mount" "$data_mount"
+    if [[ "$role" == db ]]; then
+      # Docker restores the private-IP port binding after the network is online.
+      printf 'Wants=network-online.target
+After=network-online.target
+'
+    fi
+  } | sudo tee /etc/systemd/system/docker.service.d/unicircle-ebs.conf >/dev/null
   sudo systemctl daemon-reload
 fi
 sudo systemctl enable --now docker
