@@ -93,6 +93,6 @@
 | :--- | :--- | :--- |
 | **Core Workflow Completion** | Both primary workflows execute end-to-end over HTTPS | `T1`, `T2` |
 | **Storage Durability** | Database state survives restart (EBS); files upload/download cleanly (S3) | `T3`, `T4` |
-| **Security & Hygiene** | HTTPS active, DB port private, zero `gitleaks` findings | `T5`, CI workflow |
+| **Security & Hygiene** | HTTPS active, DB port private, zero `gitleaks` findings | `T6`, CI workflow |
 | **Resilience** | System recovers cleanly from simulated service/container failure | `T8` |
 | **Cost Control** | Zero unassociated EIPs / NAT GW; verified post-demo teardown | `T7` / Teardown checklist |

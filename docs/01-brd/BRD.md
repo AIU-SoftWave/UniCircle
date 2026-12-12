@@ -28,7 +28,7 @@
 | **BO-01** | **Eliminate Overbooking & Duplicate Sign-Ups** | 100% atomic seat-capacity and duplicate-registration enforcement persisted in block-backed relational storage (`R4`, `T3`). |
 | **BO-02** | **Centralize Versioned, Access-Controlled Assets** | 100% of posters, rulebooks (`v1 → v2`), synthetic CVs, and CSV exports stored in private versioned object storage and accessed only via short-lived presigned URLs (`R5`, `T4`). |
 | **BO-03** | **Operate Safely Within Learner Lab Budget** | Total estimated project spend `<= $10.00` (`[estimated] $6.88` for 2-EC2 design or `$5.09` for single-EC2 fallback per `docs/06-operations/COST_ESTIMATE.md`), with `$0` NAT Gateway / Elastic IP charges and verified post-demo teardown (`R8`, `T7`). |
-| **BO-04** | **Fast Recovery Across 4-Hour Lab Resets** | Full stack restoration and health verification within `<= 5 minutes` after an AWS Academy Learner Lab stop/start cycle or simulated container failure (`R2`, `R6`, `T8`). |
+| **BO-04** | **Fast Recovery Across 4-Hour Lab Resets** | Full stack restoration and health verification within `<= 5 minutes` after an AWS Academy Learner Lab stop/start cycle or simulated container failure (`R6`, `R8`, `T8`). |
 
 ---
 

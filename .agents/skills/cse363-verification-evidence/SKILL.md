@@ -18,14 +18,16 @@ Every Core test below MUST have a dedicated, reproducible evidence entry (typica
 
 | Test ID | Mapped Req | What to Verify |
 | --- | --- | --- |
-| **T1** | `R1`, `R3` | Network & Security Group isolation: public app/proxy endpoint reachable; database port **unreachable** from outside host/Internet; VPC/subnet/SG rules match Figure 1. |
-| **T2** | `R2` | Containerized deployment health: Compose stack builds/starts cleanly on EC2, all containers reach `healthy`, end-to-end CRUD/functional flow works over HTTP/HTTPS. |
-| **T3** | `R2`, `R4` | Container restart persistence: stop/restart containers (`docker compose restart` or `down`/`up` without `-v`) and prove database state persists intact on the mounted volume. |
-| **T4** | `R5` | Object storage integration via `LabInstanceProfile`: upload, list/retrieve, and delete a synthetic object in the private S3 bucket using EC2 instance metadata credentials (zero static AWS keys). |
-| **T5** | `R4` | Backup & restore drill: create an EBS snapshot (or documented DB backup + EBS snapshot), simulate data loss/recovery, restore, and verify data integrity matches pre-backup state. |
-| **T6** | `R6` | Monitoring & observability: demonstrate container/app logs, health endpoint metrics, and CloudWatch Logs/Metrics (or ADR-approved observability evidence) capturing real traffic/errors. |
-| **T7** | `R7` | AWS CLI v2 automation script: run the automation script performing **3+ operations across 2+ AWS services**, show clean exit code `0`, idempotent/safe error handling, and verify created/inspected state. |
-| **T8** | `R8` | Cleanup & teardown verification: execute the teardown procedure and capture post-cleanup AWS CLI queries proving zero orphaned EC2 instances, unattached EBS volumes/snapshots, or stray paid resources remain. |
+| **T1** | `R1` | Reachability: a user reaches the deployed EC2 application over its public endpoint and completes a meaningful workflow. |
+| **T2** | `R6` | Container cooperation: two Compose services communicate; container status, logs and a health check are shown. |
+| **T3** | `R4`, `R6` | Persistence: a saved record/file remains available after a container is recreated (`docker compose restart` or `down`/`up` without `-v`). |
+| **T4** | `R5` | Storage protection: S3 version history and a controlled object-access method (presigned URL or role-authorized access) are demonstrated. |
+| **T5** | `R4` | Recovery: create an EBS snapshot, restore it to a new volume, and verify data integrity (or record an instructor-approved documented substitute when restore is restricted). |
+| **T6** | `R2`, `R3` | Security: network boundary tests (at least one allowed and two blocked paths) and IAM permission/denial evidence where access testing is permitted. |
+| **T7** | `R7` | Automation: AWS CLI v2 commands and a reusable script execute or produce verifiable results, including **3+ operations across 2+ AWS services** and safe error handling. |
+| **T8** | `R8` | Operational failure: diagnose a stopped or unhealthy container and bring the system back; capture the recovery evidence. |
+
+> These definitions follow the official `CSE363_Cloud_Computing_Project_Updated.pdf` §8. Teardown/cost-hygiene checks belong to `R8` and should be evidenced with `T7` CLI output; `T8` is the operational-failure/recovery test, not the teardown test.
 
 ## 2. Mandatory Bonus 4-Part Verification Checklist
 
