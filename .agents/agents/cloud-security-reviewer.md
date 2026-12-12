@@ -21,7 +21,7 @@ Identify and block security vulnerabilities, AWS Academy Learner Lab violations,
 - S3 buckets enforce private access by default (`BlockPublicAccess` enabled) and server-side encryption; access authenticated via `LabInstanceProfile`.
 
 ### 2. EBS & Container Security (R4, R6)
-- Database container NEVER publishes host `ports:` to `0.0.0.0` (isolated on an internal Docker network).
+- Database container NEVER publishes host `ports:` to `0.0.0.0` (isolated on an internal Docker network). Sole exception: on the two-EC2 private DB host, the port may be bound to that host's private VPC IPv4 (`${DB_BIND_IP}`) with `sg-db` allowing only `sg-app` (see `docker-compose-standards.md` rule 1).
 - No hardcoded secrets, passwords, or AWS credentials in Dockerfiles, `compose.yaml`, or committed `.env` files.
 - Container images use pinned versions/tags (avoid floating `:latest` for production/submission configs).
 - Non-root execution, explicit `healthcheck`, `restart` policy, and bounded logging configured where supported by the chosen stack.
