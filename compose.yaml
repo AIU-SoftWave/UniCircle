@@ -5,9 +5,17 @@ services:
     build:
       context: ./src/api
     image: unicircle-api:0.1
-    env_file: .env
+    # Only the variables the API needs (values come from .env); unrelated
+    # keys such as LLM_API_KEY are not passed into the container.
     environment:
+      APP_PORT: "8080"
       DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+      DB_USER: ${DB_USER:?set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+      DB_STARTUP_RETRIES: ${DB_STARTUP_RETRIES:-30}
     ports:
       - "${APP_PORT:-8080}:8080"
     depends_on:
