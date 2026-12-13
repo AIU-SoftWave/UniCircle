@@ -1,0 +1,186 @@
+@startuml
+!include <awslib14/AWSCommon>
+!include <awslib14/Groups/AWSCloud>
+!include <awslib14/Groups/VPC>
+!include <awslib14/Groups/PublicSubnet>
+!include <awslib14/Groups/PrivateSubnet>
+!include <awslib14/Groups/EC2InstanceContents>
+!include <awslib14/General/Users>
+!include <awslib14/General/Client>
+!include <awslib14/General/Genericdatabase>
+!include <awslib14/NetworkingContentDelivery/VPCInternetGateway>
+!include <awslib14/NetworkingContentDelivery/VPCEndpoints>
+!include <awslib14/Storage/SimpleStorageServiceBucket>
+!include <awslib14/Storage/ElasticBlockStoreVolume>
+!include <awslib14/Storage/ElasticBlockStoreSnapshot>
+!include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
+!include <awslib14/ManagementGovernance/CloudWatch>
+
+left to right direction
+hide stereotype
+
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
+skinparam padding 6
+skinparam nodesep 22
+skinparam ranksep 32
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 11
+
+' Official AWS Category Colors (C4-Deployment Flat Styling)
+skinparam rectangle<<AWSCloudGroup>> {
+  BorderColor #232F3E
+  BackgroundColor #FFFFFF
+  FontColor #232F3E
+}
+skinparam rectangle<<VPCGroup>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F8F5FF
+  FontColor #5B21B6
+}
+skinparam rectangle<<PublicSubnetGroup>> {
+  BorderColor #248814
+  BackgroundColor #F2F8F0
+  FontColor #166534
+}
+skinparam rectangle<<PrivateSubnetGroup>> {
+  BorderColor #0073BB
+  BackgroundColor #F0F7FC
+  FontColor #075985
+}
+skinparam rectangle<<EC2InstanceContentsGroup>> {
+  BorderColor #ED7100
+  BackgroundColor #FFF7EE
+  FontColor #9A3412
+}
+skinparam rectangle<<Users>> {
+  BorderColor #232F3E
+  BackgroundColor #FFFFFF
+  FontColor #0F172A
+}
+skinparam rectangle<<Client>> {
+  BorderColor #6D28D9
+  BackgroundColor #F5F3FF
+  FontColor #0F172A
+}
+skinparam rectangle<<VPCInternetGateway>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F6F2FF
+  FontColor #0F172A
+}
+skinparam rectangle<<VPCEndpoints>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F6F2FF
+  FontColor #0F172A
+}
+skinparam rectangle<<Genericdatabase>> {
+  BorderColor #3B48CC
+  BackgroundColor #F2F4FC
+  FontColor #0F172A
+}
+skinparam rectangle<<SimpleStorageServiceBucket>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<ElasticBlockStoreVolume>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<ElasticBlockStoreSnapshot>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<IdentityandAccessManagement>> {
+  BorderColor #DD344C
+  BackgroundColor #FDF2F4
+  FontColor #0F172A
+}
+skinparam rectangle<<CloudWatch>> {
+  BorderColor #DD344C
+  BackgroundColor #FDF2F4
+  FontColor #0F172A
+}
+
+title UniCircle — High-Level Cloud Architecture (2-EC2 Isolation + Optional M4 AI/MCP Bonus)
+
+together {
+  Users(endUser, "End User", "Student / Organizer", "Web Browser")
+  Client(aiClients, "Optional M4 AI Clients", "AI Agent & Claude / Codex", "Per-User Bearer Auth")
+}
+
+AWSCloudGroup(awsCloud, "AWS Cloud (Learner Lab — us-east-1)") {
+
+  VPCGroup(vpc, "Custom VPC (No NAT Gateway)") {
+
+    VPCInternetGateway(igw, "Internet Gateway", "Public Ingress")
+
+    PublicSubnetGroup(pubSubnet, "Public Subnet") {
+      EC2InstanceContentsGroup(appHost, "unicircle-app-ec2 (Docker Compose)") {
+        rectangle "<b>Reverse Proxy</b>\nCaddy 2 (HTTPS)" as proxy #F6F2FF;line:8C4FFF
+        rectangle "<b>Application Tier</b>\nASP.NET Core API + React UI" as app #FFF7EE;line:ED7100
+        rectangle "<b>Optional M4: Remote MCP Server</b>\nPer-User Auth · App API Only (ADR-005)" as mcp #F5F3FF;line:6D28D9;line.dashed
+      }
+    }
+
+    PrivateSubnetGroup(privSubnet, "Private Subnet (No Public IP / No IGW)") {
+      EC2InstanceContentsGroup(dbHost, "unicircle-db-ec2 (LabInstanceProfile)") {
+        Genericdatabase(db, "PostgreSQL 16", "SG-to-SG from App Only")
+      }
+      together {
+        ElasticBlockStoreVolume(ebs, "EBS gp3 Volume", "/mnt/db-data")
+        VPCEndpoints(vpce, "S3 Gateway Endpoint", "$0/hr Offline Pull")
+      }
+    }
+  }
+
+  together {
+    SimpleStorageServiceBucket(s3, "Amazon S3 (Private)", "Block Public Access ON · Versioned", "Posters, Rulebooks (v1->v2),\nSynthetic CVs, Attendee CSV Exports")
+    ElasticBlockStoreSnapshot(ebsSnap, "EBS Snapshots", "Backup & Restore")
+    IdentityandAccessManagement(iam, "IAM LabInstanceProfile", "LabRole (Zero Static Keys)")
+    CloudWatch(cw, "Amazon CloudWatch", "Logs & Metrics (R8)")
+  }
+}
+
+' External ingress (single End User actor -> Proxy & S3)
+endUser --> igw : HTTPS
+aiClients ..> igw : HTTPS /mcp (Bonus)
+igw --> proxy : TLS Ingress
+
+' App Host internal flows (MCP calls App API only, never DB)
+proxy --> app : Internal HTTP
+proxy ..> mcp : /mcp Route
+mcp .up.> app : App HTTP API Only\n(No Direct DB)
+
+' Private tier persistence & offline S3 pull
+app --> db : Private VPC SQL
+db --> ebs : Volume Mount
+ebs ..> ebsSnap : Snapshots
+db ..> vpce : Offline Pull\n(LabInstanceProfile)
+vpce ..> s3 : Private S3 Route
+
+' AWS Managed Services & Presigned URLs
+app --> s3 : S3 API (via IAM Role)
+endUser ..> s3 : Presigned HTTPS URLs
+app ..> iam : IMDSv2 Auth
+app ..> cw : Logs & Metrics
+
+' Stack actors & right-side AWS services cleanly in vertical columns
+endUser -[hidden]right- aiClients
+ebs -[hidden]right- vpce
+s3 -[hidden]right- ebsSnap
+ebsSnap -[hidden]right- iam
+iam -[hidden]right- cw
+
+legend bottom
+  |= Convention |= Meaning |
+  | Category Colors | Purple: VPC/Networking · Green: Public Subnet/Storage · Blue: Private/DB · Orange: Compute · Crimson: IAM/Ops |
+  | Solid vs. Dashed | Solid: Core Runtime Paths · Dashed Violet: Optional M4 MCP Bonus (API-Only) · Dashed Gray: Presigned URLs, Offline Pull & Ops |
+  | Isolation Invariants | Private DB has zero public IP/IGW route (SG-to-SG only) · MCP Server never touches DB · Zero static AWS keys |
+endlegend
+@enduml

@@ -25,7 +25,7 @@ Campus student families (Sports, Job Fairs, Hackathons, tech/cultural clubs) cur
 
 <p align="center"><a href="https://github.com/AIU-SoftWave/UniCircle/blob/main/docs/05-diagrams/architecture-initial.png" style="border-bottom: none;"><img src="../05-diagrams/architecture-initial.png" alt="Initial Cloud Architecture" style="max-height: 98mm;" /></a></p>
 
-*Figure 1: 2-EC2 AWS Academy Learner Lab topology (custom VPC, public App EC2 + private DB EC2, EBS `/mnt/db-data`, private S3 via `LabInstanceProfile`, and optional `/mcp` container; [open full-resolution PNG on GitHub](https://github.com/AIU-SoftWave/UniCircle/blob/main/docs/05-diagrams/architecture-initial.png)). Exact language, DB engine, and reverse proxy are deferred to Week 12 ADRs (`docs/04-adr/`).*
+*Figure 1: High-Level C4-Deployment architecture on AWS Academy Learner Lab (2-EC2 isolation + optional M4 `/mcp` bonus, EBS `/mnt/db-data`, and private versioned S3 via `LabInstanceProfile`). View full-resolution diagrams: [Core HLD (without bonus)](../05-diagrams/architecture-hld-core.png) · [Full HLD (with 2-EC2 & M4 bonus)](../05-diagrams/architecture-hld-bonus.png) · [M2/M3 Detailed Network LLD](../05-diagrams/architecture-detailed-m2.png).*
 
 ### 4.1 Containerized Deployment Plan (Docker & Compose)
 
