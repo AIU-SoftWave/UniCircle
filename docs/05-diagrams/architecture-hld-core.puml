@@ -1,0 +1,153 @@
+@startuml
+!include <awslib14/AWSCommon>
+!include <awslib14/Groups/AWSCloud>
+!include <awslib14/Groups/VPC>
+!include <awslib14/Groups/PublicSubnet>
+!include <awslib14/Groups/PrivateSubnet>
+!include <awslib14/Groups/EC2InstanceContents>
+!include <awslib14/General/Users>
+!include <awslib14/General/Genericdatabase>
+!include <awslib14/NetworkingContentDelivery/VPCInternetGateway>
+!include <awslib14/Storage/SimpleStorageServiceBucket>
+!include <awslib14/Storage/ElasticBlockStoreVolume>
+!include <awslib14/Storage/ElasticBlockStoreSnapshot>
+!include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
+!include <awslib14/ManagementGovernance/CloudWatch>
+
+left to right direction
+hide stereotype
+
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
+skinparam padding 6
+skinparam nodesep 24
+skinparam ranksep 34
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 11
+
+' Official AWS Category Colors (C4-Deployment Flat Styling)
+skinparam rectangle<<AWSCloudGroup>> {
+  BorderColor #232F3E
+  BackgroundColor #FFFFFF
+  FontColor #232F3E
+}
+skinparam rectangle<<VPCGroup>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F8F5FF
+  FontColor #5B21B6
+}
+skinparam rectangle<<PublicSubnetGroup>> {
+  BorderColor #248814
+  BackgroundColor #F2F8F0
+  FontColor #166534
+}
+skinparam rectangle<<PrivateSubnetGroup>> {
+  BorderColor #0073BB
+  BackgroundColor #F0F7FC
+  FontColor #075985
+}
+skinparam rectangle<<EC2InstanceContentsGroup>> {
+  BorderColor #ED7100
+  BackgroundColor #FFF7EE
+  FontColor #9A3412
+}
+skinparam rectangle<<Users>> {
+  BorderColor #232F3E
+  BackgroundColor #FFFFFF
+  FontColor #0F172A
+}
+skinparam rectangle<<VPCInternetGateway>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F6F2FF
+  FontColor #0F172A
+}
+skinparam rectangle<<Genericdatabase>> {
+  BorderColor #3B48CC
+  BackgroundColor #F2F4FC
+  FontColor #0F172A
+}
+skinparam rectangle<<SimpleStorageServiceBucket>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<ElasticBlockStoreVolume>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<ElasticBlockStoreSnapshot>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<IdentityandAccessManagement>> {
+  BorderColor #DD344C
+  BackgroundColor #FDF2F4
+  FontColor #0F172A
+}
+skinparam rectangle<<CloudWatch>> {
+  BorderColor #DD344C
+  BackgroundColor #FDF2F4
+  FontColor #0F172A
+}
+
+title UniCircle — High-Level Cloud Architecture (Core MVP — Single-EC2 Baseline)
+
+Users(endUser, "End User", "Student / Organizer", "Web Browser")
+
+AWSCloudGroup(awsCloud, "AWS Cloud (Learner Lab — us-east-1)") {
+
+  VPCGroup(vpc, "Custom VPC (No NAT Gateway)") {
+
+    VPCInternetGateway(igw, "Internet Gateway", "Public Ingress")
+
+    PublicSubnetGroup(pubSubnet, "Public Subnet") {
+      EC2InstanceContentsGroup(appHost, "App EC2 Host (Docker Compose)") {
+        rectangle "<b>Reverse Proxy</b>\nCaddy 2 (HTTPS)" as proxy #F6F2FF;line:8C4FFF
+        rectangle "<b>Application Tier</b>\nASP.NET Core API + React UI" as app #FFF7EE;line:ED7100
+        Genericdatabase(db, "PostgreSQL 16", "Internal Docker Net", "Port Unpublished")
+      }
+      ElasticBlockStoreVolume(ebs, "EBS gp3 Volume", "/mnt/db-data")
+    }
+
+    PrivateSubnetGroup(privSubnet, "Private Subnet (Reserved Tier)") {
+      rectangle "<b>Isolated Internal Tier</b>\nNo Public Route / No IGW" as reserved #FFFFFF;line:0073BB;line.dashed
+    }
+  }
+
+  together {
+    SimpleStorageServiceBucket(s3, "Amazon S3 (Private)", "Block Public Access ON · Versioned", "Posters, Rulebooks (v1->v2),\nSynthetic CVs, Attendee CSV Exports")
+    ElasticBlockStoreSnapshot(ebsSnap, "EBS Snapshots", "Backup & Restore")
+    IdentityandAccessManagement(iam, "IAM LabInstanceProfile", "LabRole (Zero Static Keys)")
+    CloudWatch(cw, "Amazon CloudWatch", "Logs & Metrics (R8)")
+  }
+}
+
+endUser --> igw : HTTPS
+igw --> proxy : TLS Ingress
+proxy --> app : Internal HTTP
+app --> db : Internal SQL
+db --> ebs : Volume Mount
+ebs ..> ebsSnap : Snapshots
+
+app ---> s3 : S3 API (via IAM Role)
+endUser ..> s3 : Presigned HTTPS URLs
+app ..> iam : IMDSv2 Auth
+app ..> cw : Logs & Metrics
+
+' Align all 4 AWS Managed Services cleanly in one far-right vertical column
+ebs -[hidden]down- s3
+cw -[hidden]right- iam
+iam -[hidden]right- s3
+s3 -[hidden]right- ebsSnap
+
+legend bottom
+  |= Convention |= Meaning |
+  | Category Colors | Purple: VPC/Networking · Green: Public Subnet/Storage · Blue: Private/DB · Orange: Compute · Crimson: IAM/Ops |
+  | Solid vs. Dashed | Solid: Primary Runtime Traffic · Dashed: Presigned Asset Access, IAM Auth, Snapshots & Observability |
+endlegend
+@enduml

@@ -6,7 +6,8 @@
 - **Status:** `Milestone 2 Architecture Specification (Pre-Scripting)`
 - **Scope:** Core `R1` (EC2 Compute), `R2` (Custom VPC, Network & Security-Group Isolation), `R3` (IAM Access Control) · Planned Verification: `T1`, `T6`
 - **Related Artifacts:**
-  - [Initial AWS Architecture Diagram](../05-diagrams/architecture-initial.png) ([PlantUML source](../05-diagrams/architecture-initial.puml))
+  - [Detailed M2/M3 AWS Network & Security Diagram (LLD)](../05-diagrams/architecture-detailed-m2.png) ([PlantUML source](../05-diagrams/architecture-detailed-m2.puml))
+  - [High-Level Cloud Architectures (HLD — Core & Bonus)](../05-diagrams/README.md) (`architecture-hld-core.png`, `architecture-hld-bonus.png`)
   - [ADR-000: Application Tech Stack (Proposed)](../04-adr/ADR-000-tech-stack.md)
   - [ADR-001: Compute Hosting Model (Proposed)](../04-adr/ADR-001-compute-ec2-vs-managed.md)
   - [ADR-002: Storage Split — EBS vs. S3 (Proposed)](../04-adr/ADR-002-storage-ebs-vs-s3.md)
@@ -21,7 +22,7 @@
 
 UniCircle deploys inside a custom Amazon VPC (`unicircle-vpc`) in **`us-east-1`** (single Availability Zone **`us-east-1a`**; `us-west-2` permitted as the Learner Lab alternative) following [AWS Academy Learner Lab guardrails](../../.agents/rules/aws-learner-lab-guardrails.md). Placing both tiers in one Availability Zone eliminates cross-AZ data transfer charges, keeps App-to-DB latency minimal, and ensures AZ affinity for the EBS `gp3` data volume (`/mnt/db-data`) and `T5` snapshot restore drills.
 
-![UniCircle Initial AWS Cloud Architecture](../05-diagrams/architecture-initial.png)
+![UniCircle Detailed AWS Network & Security Architecture (M2/M3 LLD)](../05-diagrams/architecture-detailed-m2.png)
 
 ### 1.1 Primary Topology: 2-EC2 Bonus Isolation Design
 
@@ -138,7 +139,7 @@ ssh -i "<PATH_TO_KEY.pem>" -o IdentitiesOnly=yes \
 
 ## 4. Security Group Matrices (`sg-app` & `sg-db`) & Traffic Flows
 
-AWS Security Groups are **stateful** (return traffic for any allowed inbound/outbound session is automatically permitted). Both Security Groups enforce least privilege with zero public database exposure. Because AWS reserves the `sg-*` prefix for Security Group IDs and forbids it in `--group-name`, provisioning scripts use AWS GroupNames `unicircle-sg-app` and `unicircle-sg-db` while applying `Name=sg-app` and `Name=sg-db` tags to match [`architecture-initial.puml`](../05-diagrams/architecture-initial.puml).
+AWS Security Groups are **stateful** (return traffic for any allowed inbound/outbound session is automatically permitted). Both Security Groups enforce least privilege with zero public database exposure. Because AWS reserves the `sg-*` prefix for Security Group IDs and forbids it in `--group-name`, provisioning scripts use AWS GroupNames `unicircle-sg-app` and `unicircle-sg-db` while applying `Name=sg-app` and `Name=sg-db` tags to match [`architecture-detailed-m2.puml`](../05-diagrams/architecture-detailed-m2.puml).
 
 ### 4.1 `sg-app` (AWS GroupName: `unicircle-sg-app`) — Public App EC2 (`unicircle-app-ec2`)
 

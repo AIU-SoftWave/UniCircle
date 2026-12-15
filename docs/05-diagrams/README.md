@@ -1,0 +1,35 @@
+# UniCircle Architecture Diagrams (`docs/05-diagrams/`)
+
+- **Maintainers:** `@AbooSalh` (Area 1: Solution Architect) & `@Omaral-Mukhtar` (Area 2: AWS Compute & Networking)
+- **Diagram Skill & Guardrails:** [`.agents/skills/cloud-diagrams/SKILL.md`](../../.agents/skills/cloud-diagrams/SKILL.md) (100% offline-safe PlantUML, PNG-only `< 4096px`, zero remote `!include https://...`, zero real IPs/secrets)
+
+---
+
+## 1. Diagram Index (HLD vs. LLD)
+
+| Diagram | PlantUML Source | Rendered PNG | Dimensions | Audience & Scope |
+| :--- | :--- | :--- | :---: | :--- |
+| **Core HLD (MVP Baseline)** | [`architecture-hld-core.puml`](./architecture-hld-core.puml) | [`architecture-hld-core.png`](./architecture-hld-core.png) | `2126 × 1178` | **C4-Deployment HLD (Without Bonus):** Single-EC2 core baseline (`Caddy 2`, `ASP.NET Core + React`, `PostgreSQL 16` on internal Docker network + EBS `/mnt/db-data`), reserved private subnet, private versioned S3 (`Posters`, `Rulebooks v1->v2`, `Synthetic CVs`, `Attendee CSV Exports`), `LabInstanceProfile`, and CloudWatch (`R8`). |
+| **Full HLD (With Bonus)** | [`architecture-hld-bonus.puml`](./architecture-hld-bonus.puml) | [`architecture-hld-bonus.png`](./architecture-hld-bonus.png) | `2324 × 1307` | **C4-Deployment HLD (Full Target Architecture):** Adds **2-EC2 public/private subnet isolation** (`unicircle-app-ec2` + `unicircle-db-ec2` with `LabInstanceProfile` and `$0/hr` S3 Gateway Endpoint offline pull) **plus** the optional **M4 AI Agent & Remote MCP Server** bonus (per-user Bearer auth, App HTTP API only, zero direct DB access). |
+| **Proposal HLD Alias** | [`architecture-initial.puml`](./architecture-initial.puml) | [`architecture-initial.png`](./architecture-initial.png) | `2324 × 1307` | Mirrors `architecture-hld-bonus` so existing Milestone A Proposal and report links to `architecture-initial.png` render the crisp, A4-scaled C4-Deployment HLD automatically. |
+| **Detailed M2/M3 LLD** | [`architecture-detailed-m2.puml`](./architecture-detailed-m2.puml) | [`architecture-detailed-m2.png`](./architecture-detailed-m2.png) | `1841 × 2415` | **Low-Level Network & Security Design (M2/M3 Reference):** Full CIDR blocks (`10.0.0.0/16`, `10.0.1.0/24`, `10.0.2.0/24`), explicit route tables (`rtb-public`, `rtb-private`), Security Group rules (`unicircle-sg-app` / `unicircle-sg-db`), Bastion SSH hop, `LabInstanceProfile` on both hosts, `pl-63a5400a` S3 Gateway Endpoint, and `T1`/`T6` boundaries. |
+
+---
+
+## 2. Visual Standards (HLD Diagrams)
+
+- **C4-Deployment + Official AWS Offline Sprites:** Uses PlantUML's bundled offline `<awslib14/...>` AWS Architecture Icons (zero Internet calls) combined with flat C4-Deployment styling and official AWS category colors:
+  - AWS Cloud (`#232F3E` / `#FFFFFF`), VPC & Networking (`#8C4FFF`), Public Subnet (`#248814`), Private Subnet (`#0073BB`), Compute (`#ED7100`), Database (`#3B48CC`), Storage (`#3F8624`), IAM & Observability (`#DD344C`).
+- **A4 PDF Readability:** `left to right direction`, single End User actor connecting cleanly to both HTTPS ingress and S3 Presigned URLs, 2–3 max nesting levels, and concise 1–2 line labels.
+
+---
+
+## 3. Re-Rendering Diagrams Locally (PNG-Only)
+
+Render all `.puml` sources cleanly offline and validate `< 4096px` dimensions:
+
+```bash
+bash .agents/skills/cloud-diagrams/scripts/render_png.sh docs/05-diagrams
+```
+
+Always commit both the `.puml` source and its rendered `.png` output together.
