@@ -10,7 +10,7 @@
 
 > **Credit Hygiene Note:** Immediately after capturing the verified Milestone B evidence below, both EC2 instances (`unicircle-app-ec2` and `unicircle-db-ec2`) were stopped cleanly via `./infra/ec2/manage_instances.sh stop` to conserve AWS Academy Learner Lab credits.
 >
-> **Security & Redaction Audit:** Public EC2 IPv4 (`<EC2_APP_PUBLIC_IP>`), private EC2 IPv4s (`<EC2_APP_PRIVATE_IP>`, `<EC2_DB_PRIVATE_IP>`), AWS Account IDs (`<REDACTED_ACCOUNT_ID>`), and operator CIDRs (`<OPERATOR_IP>/32`) are redacted. Zero passwords, `.env` secrets, SSH private keys, or session tokens appear in this document. All seeded accounts and records are 100% synthetic (`@example.test`).
+> **Security & Redaction Audit:** Public EC2 IPv4 (`<EC2_APP_PUBLIC_IP>`), private EC2 IPv4s (`<EC2_APP_PRIVATE_IP>`, `<EC2_DB_PRIVATE_IP>`), AWS Account IDs (`<REDACTED_ACCOUNT_ID>`), and operator CIDRs (`<OPERATOR_IP>/32`) are redacted. Zero passwords, `.env` secrets, SSH private keys, or session tokens appear in this document. Only synthetic test data was checked in this run: 5 seeded synthetic student families (`00000000-0000-4000-8000-0000000000f1` through `00000000-0000-4000-8000-0000000000f5`) and 1 synthetic activity (`Milestone B Cloud Architecture Workshop`, `5ad9f12c-ec06-4200-8329-9cf1f0835637`), with zero real student PII or user accounts.
 
 ---
 
@@ -28,8 +28,8 @@ Live 2-EC2 split deployment bootstrapped from Git (`ec2-bootstrap.sh` / `docker 
 | **Auto-Migration & Synthetic Seed** | `001_initial_schema.sql` applied; 5 synthetic student families ensured | `[measured]` | Observed in `unicircle-api-1` startup logs (Production environment) |
 | **Liveness & Readiness (`127.0.0.1:8080`)** | `GET /health` → `200 OK` · `GET /health/ready` → `200 OK` (`database: "ok"`) | `[measured]` | Verified over SSH local port-forward tunnel (`-L 8080:127.0.0.1:8080`) |
 | **End-to-End Activity Write / Read** | `POST /api/activities` → `201 Created` (`5ad9f12c-ec06-4200-8329-9cf1f0835637`) | `[measured]` | `GET /api/activities` → `200 OK` (`total: 1`) before and after DB restart |
-| **DB Container Restart Recovery** | Transient `503 DATABASE_UNAVAILABLE` at `18:15:48Z` → immediate `200 OK` read & `200 OK` `/health/ready` | `[measured]` | `PostgreSQL Database directory appears to contain a database; Skipping initialization` |
-| **Post-Verification Credit Hygiene** | Both EC2 instances stopped via `./infra/ec2/manage_instances.sh stop` | `[measured]` | Ephemeral public IPv4 released; EBS `/mnt/db-data` retained |
+| **DB Container Restart Recovery** | `18:15:41Z` shutdown → `18:15:42Z` PG ready → `18:15:48Z` `503` `/health/ready` (stale pooled conn) then `200 OK` `GET /api/activities` (fresh conn) → `18:16:34Z` `200 OK` `/health/ready` | `[measured]` | `PostgreSQL Database directory appears to contain a database; Skipping initialization` |
+| **Post-Verification Credit Hygiene** | Both EC2 instances verified `stopped` (`PublicIpAddress: None`) via read-only `manage_instances.sh status` at `18:36:32Z` | `[measured]` | Stopped via `./infra/ec2/manage_instances.sh stop`; redacted `DescribeInstances` output in §3.8 |
 
 ---
 
@@ -40,7 +40,7 @@ Live 2-EC2 split deployment bootstrapped from Git (`ec2-bootstrap.sh` / `docker 
 | **`M2-DEP-1`** | `R1`, `R6` | Clean 2-EC2 Bootstrap, Health & Readiness (`/health`, `/health/ready`, `docker ps`) | **`Pass`** | `2026-12-16` | `@Omaral-Mukhtar` | §3.1, §3.6, §3.7 |
 | **`M2-DEP-2`** | `R1`, `R2`, `R6` | End-to-End API Workflow Over SSH Tunnel (`GET /api/student-families`, `POST` & `GET /api/activities`) | **`Pass`** | `2026-12-16` | `@Omaral-Mukhtar` | §3.2, §3.3, §3.4 |
 | **`M2-DEP-3`** | `R4`, `R6` | EBS Persistence & Recovery Across `db` Container Restart (`/mnt/db-data/postgres`) | **`Pass`** | `2026-12-16` | `@Omaral-Mukhtar` | §3.5, §3.6, §3.7 |
-| **`M2-DEP-4`** | `R8` | Post-Verification Learner Lab Credit Hygiene (`manage_instances.sh stop`) | **`Pass`** | `2026-12-16` | `@Omaral-Mukhtar` | §1 & §4 (`M2-DEP-4`) |
+| **`M2-DEP-4`** | `R8` | Post-Verification Learner Lab Credit Hygiene (`manage_instances.sh stop` + `status` proof) | **`Pass`** | `2026-12-16` | `@Omaral-Mukhtar` | §3.8 & §4 (`M2-DEP-4`) |
 
 *(Note: Public HTTPS reverse proxy (`Caddy 2`) and full EC2 stop/start application recovery evidence remain tracked for the reverse-proxy and Milestone C `T1`–`T8` runs.)*
 
@@ -203,6 +203,23 @@ CONTAINER ID   IMAGE                COMMAND                  CREATED         STA
 7bb2e267f778   postgres:16-alpine   "docker-entrypoint.s…"   7 minutes ago   Up 56 seconds (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp  unicircle-db-1
 ```
 
+### 3.8 Post-Verification Stopped State (`manage_instances.sh status`, Read-Only)
+
+```bash
+./infra/ec2/manage_instances.sh status
+```
+
+```text
+[2026-12-16T18:36:32Z] EC2 instance status in us-east-1 (Project=CSE363):
+------------------------------------------------------------------------------------------------------------------------
+|                                                  DescribeInstances                                                   |
++-------------------+----------------------+-----------+----------+-------------+-----------------------+--------------+
+|  unicircle-db-ec2 |  i-00987a0867cf5f129 |  t3.micro |  stopped |  us-east-1a |  <EC2_DB_PRIVATE_IP>  |  None        |
+|  unicircle-app-ec2|  i-098f2d50376989004 |  t3.small |  stopped |  us-east-1a |  <EC2_APP_PRIVATE_IP> |  None        |
++-------------------+----------------------+-----------+----------+-------------+-----------------------+--------------+
+sg-app (sg-026d4cdb0a5d7898f) TCP/22 allowlist: <OPERATOR_IP>/32
+```
+
 ---
 
 ## 4. Individual Test Records (`TEST_RECORD_TEMPLATE.md` Format)
@@ -212,9 +229,9 @@ CONTAINER ID   IMAGE                COMMAND                  CREATED         STA
 | Field | Record |
 | :--- | :--- |
 | **Goal** | Verify `R1`/`R6`: `unicircle-db-1` (`postgres:16-alpine`) on private `unicircle-db-ec2` and `unicircle-api-1` (`unicircle-api:0.1`) on public `unicircle-app-ec2` boot cleanly via `ec2-bootstrap.sh` / Docker Compose, reach `healthy`, bind strictly to `<EC2_DB_PRIVATE_IP>:5432` and `127.0.0.1:8080`, and pass `/health` + `/health/ready`. |
-| **Input / Steps** | 1. Bootstrap `unicircle-db-ec2` (`--role db --offline`) and `unicircle-app-ec2` (`--role app`).<br>2. Open SSH tunnel (`-L 8080:127.0.0.1:8080`) and call `GET /health` and `GET /health/ready`.<br>3. Inspect `docker ps` and `docker compose logs` on both hosts. |
-| **Expected Output** | Both containers show `(healthy)`, migration `001_initial_schema.sql` applies once, and `/health` + `/health/ready` return HTTP `200 OK`. |
-| **Actual Result** | `unicircle-api-1` (`Up 3 minutes (healthy)`) and `unicircle-db-1` (`Up 56 seconds (healthy)`) ran cleanly across the 2-EC2 VPC path; `/health` returned `{"status":"ok"}` and `/health/ready` returned `{"status":"ready","database":"ok"}`. |
+| **Input / Steps** | 1. Bootstrap Private DB EC2: `bash ~/ec2-bootstrap.sh --branch main --role db --db-ip <EC2_DB_PRIVATE_IP> --offline --env-file ~/.unicircle.env`<br>2. Bootstrap Public App EC2: `bash ~/ec2-bootstrap.sh --branch main --role app --db-ip <EC2_DB_PRIVATE_IP> --env-file ~/.unicircle.env`<br>3. Open SSH tunnel (`-L 8080:127.0.0.1:8080`), call `GET /health` and `GET /health/ready`, and inspect `docker ps` and `docker compose logs`. |
+| **Expected Output** | Both hosts bootstrap cleanly (`ec2-bootstrap.sh` waits for `pg_isready` on DB and probes `/health/ready` on App), initial migration `001_initial_schema.sql` applies cleanly on first API startup, and `/health` + `/health/ready` return HTTP `200 OK`. |
+| **Actual Result** | Initial DB bootstrap health was verified by `ec2-bootstrap.sh --role db` waiting for `pg_isready` before exiting `0` and by `unicircle-api-1` connecting over `<EC2_DB_PRIVATE_IP>:5432` to log `Applied migration 001_initial_schema.sql` (note: repeat-boot migration idempotency across multiple API starts was not exercised in this single-boot run). `unicircle-api-1` (`Up 3 minutes (healthy)`) served `200 OK` on `/health` (`{"status":"ok"}`) and `/health/ready` (`{"status":"ready","database":"ok"}`); note that the `unicircle-db-1 ... (healthy)` `docker ps` snippet in §3.7 was captured after the `M2-DEP-3` restart. |
 | **Pass / Fail** | **`Pass`** |
 | **Date** | `2026-12-16` |
 | **Evidence Ref** | `docs/07-verification/M2_APP_EC2_DEPLOYMENT.md` §3.1, §3.6, §3.7 |
@@ -236,9 +253,9 @@ CONTAINER ID   IMAGE                COMMAND                  CREATED         STA
 | Field | Record |
 | :--- | :--- |
 | **Goal** | Verify `R4`/`R6` (`T3` groundwork): PostgreSQL data stored on `/mnt/db-data/postgres` (`/dev/nvme1n1`, `ext4`, `0700`, `70:70`) survives a `docker compose ... restart db` cycle without re-initialization or data loss, and the API recovers automatically. |
-| **Input / Steps** | 1. Verify `/mnt/db-data` mount and `/mnt/db-data/postgres` permissions on `unicircle-db-ec2`.<br>2. Restart `db` (`docker compose ... restart db`) and inspect PostgreSQL logs.<br>3. Re-query `GET /api/activities` and `GET /health/ready` via `unicircle-app-ec2`. |
+| **Input / Steps** | 1. Verify `/mnt/db-data` mount and `/mnt/db-data/postgres` permissions on `unicircle-db-ec2`.<br>2. Restart `db`: `sudo env EC2_DB_IP=<EC2_DB_PRIVATE_IP> docker compose --env-file ~/.unicircle.env -f compose.yaml -f infra/compose.ebs.yaml -f infra/compose.db-ec2.yaml restart db` and inspect PostgreSQL logs.<br>3. Re-query `GET /health/ready` and `GET /api/activities` via `unicircle-app-ec2`. |
 | **Expected Output** | PostgreSQL skips database re-initialization, restarts cleanly to `(healthy)`, `GET /api/activities` still returns `5ad9f12c-ec06-4200-8329-9cf1f0835637`, and `GET /health/ready` returns `200 OK`. |
-| **Actual Result** | PostgreSQL logged `PostgreSQL Database directory appears to contain a database; Skipping initialization` and became ready in ~1s (`Up 56 seconds (healthy)`). After one transient `503 DATABASE_UNAVAILABLE` during the immediate reconnection window (`18:15:48Z`), `GET /api/activities` returned `200 OK` with the persisted record intact, and `GET /health/ready` returned `200 OK` (`{"status":"ready","database":"ok"}`). |
+| **Actual Result** | Observed timeline: at `18:15:41Z` PostgreSQL received a fast shutdown; at `18:15:42Z` it logged `PostgreSQL Database directory appears to contain a database; Skipping initialization` and `database system is ready to accept connections`; at `18:15:48Z` (~6s later), the first `GET /health/ready` returned `503 Service Unavailable` (`DATABASE_UNAVAILABLE`) on the stale pooled connection, followed in the same second (`18:15:48Z`) by `GET /api/activities` returning `200 OK` with `5ad9f12c-ec06-4200-8329-9cf1f0835637` intact once Npgsql established a fresh connection; at `18:16:34Z`, the subsequent `GET /health/ready` returned `200 OK` (`{"status":"ready","database":"ok"}`) with `unicircle-db-1` showing `Up 56 seconds (healthy)`. |
 | **Pass / Fail** | **`Pass`** |
 | **Date** | `2026-12-16` |
 | **Evidence Ref** | `docs/07-verification/M2_APP_EC2_DEPLOYMENT.md` §3.5–§3.7 |
@@ -248,12 +265,12 @@ CONTAINER ID   IMAGE                COMMAND                  CREATED         STA
 | Field | Record |
 | :--- | :--- |
 | **Goal** | Verify `R8`: stop both EC2 hosts immediately after capturing verification evidence so Learner Lab credits are not consumed while idle. |
-| **Input / Steps** | Run `./infra/ec2/manage_instances.sh stop` from the workstation after verification completes. |
-| **Expected Output** | Both `unicircle-app-ec2` and `unicircle-db-ec2` transition cleanly to `stopped` and release the ephemeral public IPv4 while preserving the attached EBS volume. |
-| **Actual Result** | Both instances were stopped cleanly via `./infra/ec2/manage_instances.sh stop` after the `2026-12-16` verification run. |
+| **Input / Steps** | 1. Run `./infra/ec2/manage_instances.sh stop` from the workstation after verification completes.<br>2. Confirm `stopped` state and released ephemeral IPv4 via read-only `./infra/ec2/manage_instances.sh status`. |
+| **Expected Output** | Both `unicircle-app-ec2` and `unicircle-db-ec2` show state `stopped` with `PublicIpAddress: None` while preserving the attached EBS volume. |
+| **Actual Result** | Read-only `./infra/ec2/manage_instances.sh status` at `2026-12-16T18:36:32Z` confirmed both `unicircle-db-ec2` (`i-00987a0867cf5f129`) and `unicircle-app-ec2` (`i-098f2d50376989004`) are in `stopped` state with `PublicIpAddress: None` (redacted `DescribeInstances` output attached in §3.8). |
 | **Pass / Fail** | **`Pass`** |
 | **Date** | `2026-12-16` |
-| **Evidence Ref** | `./infra/ec2/manage_instances.sh stop` executed post-capture on `2026-12-16` |
+| **Evidence Ref** | `docs/07-verification/M2_APP_EC2_DEPLOYMENT.md` §3.8 (`2026-12-16T18:36:32Z`) |
 
 ---
 
@@ -262,5 +279,5 @@ CONTAINER ID   IMAGE                COMMAND                  CREATED         STA
 - [x] Ephemeral public EC2 IPv4 replaced with `<EC2_APP_PUBLIC_IP>`
 - [x] Private EC2 IPv4s replaced with `<EC2_APP_PRIVATE_IP>` and `<EC2_DB_PRIVATE_IP>`
 - [x] Zero 12-digit AWS Account IDs, operator CIDRs, `.env` passwords, AWS keys, session tokens, or `.pem` contents
-- [x] Only 100% synthetic data (`@example.test` / synthetic activity records)
+- [x] Only synthetic test data checked (5 seeded synthetic student families `00000000-0000-4000-8000-0000000000f1`–`f5` and 1 synthetic activity `5ad9f12c-ec06-4200-8329-9cf1f0835637`; zero real student PII or user accounts)
 - [x] Raw capture `/tmp/milestone_b_deploy.log` removed and `gitleaks detect --source . --redact --no-banner` passed with 0 leaks
