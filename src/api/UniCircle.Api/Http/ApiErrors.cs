@@ -16,8 +16,20 @@ internal static class ApiErrors
     public static IResult NotFound(string what) =>
         Results.NotFound(new ErrorEnvelope(new ApiError("NOT_FOUND", $"{what} was not found.")));
 
+    public static IResult Unauthenticated(
+        string code = "UNAUTHENTICATED", string message = "Sign in to use this endpoint.") =>
+        Error(StatusCodes.Status401Unauthorized, code, message);
+
+    public static IResult Forbidden(
+        string code = "FORBIDDEN", string message = "You are not allowed to perform this action.") =>
+        Error(StatusCodes.Status403Forbidden, code, message);
+
+    public static IResult TooManyRequests(string code, string message) =>
+        Error(StatusCodes.Status429TooManyRequests, code, message);
+
     public static IResult DatabaseUnavailable() =>
-        Results.Json(
-            new ErrorEnvelope(new ApiError("DATABASE_UNAVAILABLE", "The database is not reachable.")),
-            statusCode: StatusCodes.Status503ServiceUnavailable);
+        Error(StatusCodes.Status503ServiceUnavailable, "DATABASE_UNAVAILABLE", "The database is not reachable.");
+
+    private static IResult Error(int status, string code, string message) =>
+        Results.Json(new ErrorEnvelope(new ApiError(code, message)), statusCode: status);
 }

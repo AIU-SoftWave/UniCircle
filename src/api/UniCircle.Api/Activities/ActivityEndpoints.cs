@@ -1,13 +1,17 @@
+using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Npgsql;
+using UniCircle.Api.Auth;
 using UniCircle.Api.Http;
 
 namespace UniCircle.Api.Activities;
 
 /// <summary>
 /// Vertical-slice endpoints (Issue #23): student families + create/list/get activities.
-/// Authentication is not enforced yet: it is deferred to the Auth ADR (SRS §5.2).
-/// Until then, a new activity is owned by its student family's lead organizer.
+/// Every endpoint needs a signed-in user (fallback policy, Issue #47). Creating an activity
+/// needs the Organizer or Admin role and ownership of the family (SRS §5.2); the activity
+/// is owned by the family's lead organizer, also when an admin creates it.
 /// </summary>
 internal static class ActivityEndpoints
 {
@@ -21,7 +25,7 @@ internal static class ActivityEndpoints
     {
         var api = app.MapGroup("/api");
         api.MapGet("/student-families", ListFamilies);
-        api.MapPost("/activities", CreateActivity);
+        api.MapPost("/activities", CreateActivity).RequireAuthorization(AuthPolicies.OrganizerOrAdmin);
         api.MapGet("/activities", ListActivities);
         api.MapGet("/activities/{activityId:guid}", GetActivity);
     }
@@ -49,12 +53,25 @@ internal static class ActivityEndpoints
     }
 
     private static async Task<IResult> CreateActivity(
-        CreateActivityRequest? req, NpgsqlDataSource db, ILoggerFactory loggers, CancellationToken ct)
+        CreateActivityRequest? req, ClaimsPrincipal user, IAuthorizationService authz,
+        NpgsqlDataSource db, ILoggerFactory loggers, CancellationToken ct)
     {
         var errors = ActivityValidation.ValidateCreate(req);
         if (errors.Count > 0) return ApiErrors.Validation(errors);
 
         await using var conn = await db.OpenConnectionAsync(ct);
+        var familyId = req!.StudentFamilyId!.Value;
+        await using (var owner = new NpgsqlCommand("SELECT organizer_id FROM student_families WHERE id = @id", conn))
+        {
+            owner.Parameters.AddWithValue("id", familyId);
+            if (await owner.ExecuteScalarAsync(ct) is not Guid organizerId)
+                return ApiErrors.Validation([new FieldError("student_family_id", "No student family has this id.")]);
+            if (!(await authz.AuthorizeAsync(user, new FamilyResource(familyId, organizerId),
+                    AuthPolicies.ManageFamily)).Succeeded)
+                return ApiErrors.Forbidden("NOT_FAMILY_ORGANIZER",
+                    "Only the family's lead organizer or an admin can create activities for it.");
+        }
+
         // The family lookup and insert are one statement, so a missing family inserts nothing.
         await using var cmd = new NpgsqlCommand($"""
             WITH a AS (
@@ -66,7 +83,7 @@ internal static class ActivityEndpoints
             )
             SELECT {ActivityColumns} FROM a
             """, conn);
-        cmd.Parameters.AddWithValue("family", req!.StudentFamilyId!.Value);
+        cmd.Parameters.AddWithValue("family", familyId);
         cmd.Parameters.AddWithValue("title", req.Title!.Trim());
         cmd.Parameters.AddWithValue("starts", req.StartsAt!.Value.UtcDateTime);
         cmd.Parameters.AddWithValue("ends", req.EndsAt!.Value.UtcDateTime);
@@ -79,7 +96,8 @@ internal static class ActivityEndpoints
 
         var created = ReadActivity(reader);
         loggers.CreateLogger("Activities").LogInformation(
-            "Activity {ActivityId} created in family {FamilyId}", created.Id, created.StudentFamilyId);
+            "Activity {ActivityId} created in family {FamilyId} by user {UserId}",
+            created.Id, created.StudentFamilyId, user.UserId());
         return Results.Created($"/api/activities/{created.Id}", created);
     }
 
