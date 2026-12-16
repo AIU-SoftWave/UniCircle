@@ -4,7 +4,8 @@ set -euo pipefail
 # ==============================================================================
 # UniCircle — Reverse-Dependency VPC & EC2 Teardown Script (R8 / T7)
 # Role 2: AWS Compute & Networking (@Omaral-Mukhtar)
-# Deletes: EC2 -> VPC Endpoint -> Security Groups -> Route Tables -> Subnets ->
+# Deletes: EC2 -> S3 bucket (all versions + delete markers) -> EBS data volume ->
+#          VPC Endpoint -> Security Groups -> Route Tables -> Subnets ->
 #          Internet Gateway -> Custom VPC, then verifies zero orphaned resources.
 # ==============================================================================
 
@@ -21,9 +22,10 @@ elif [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 Usage:
   infra/teardown.sh [--yes]
 
-Deletes UniCircle EC2 instances and custom VPC networking in reverse dependency
-order (EC2 -> VPCE -> SGs -> Route Tables -> Subnets -> IGW -> VPC) and runs a
-post-cleanup hygiene audit. Pass --yes to skip the interactive confirmation.
+Deletes UniCircle EC2 instances, persistent storage (versioned S3 bucket and
+EBS data volume), and custom VPC networking in reverse dependency order
+(EC2 -> S3/EBS -> VPCE -> SGs -> Route Tables -> Subnets -> IGW -> VPC) and
+runs a post-cleanup hygiene audit. Pass --yes to skip the interactive confirmation.
 EOF
   exit 0
 elif [[ $# -gt 0 ]]; then
@@ -66,7 +68,7 @@ aws sts get-caller-identity --region "${AWS_REGION}" --query Account --output te
   || die "AWS STS credentials are invalid or expired."
 
 if [[ "${AUTO_CONFIRM}" != "true" ]]; then
-  printf 'This will TERMINATE all EC2 instances and DELETE unicircle-vpc resources tagged Project=%s in %s.\n' \
+  printf 'This will TERMINATE all EC2 instances, DELETE persistent storage (the S3 bucket with ALL object versions and the EBS data volume), and DELETE unicircle-vpc resources tagged Project=%s in %s.\n' \
     "${PROJECT_TAG}" "${AWS_REGION}"
   read -r -p "Type 'teardown' to continue: " confirm
   if [[ "${confirm}" != "teardown" ]]; then
@@ -103,6 +105,11 @@ if [[ -n "${INSTANCE_IDS}" && "${INSTANCE_IDS}" != "None" ]]; then
 else
   log "No active Project=${PROJECT_TAG} EC2 instances found."
 fi
+
+# --- 2b. Delete Persistent Storage (S3 versions + bucket, EBS data volume) ---
+log "Deleting persistent storage resources (S3 bucket + EBS data volume)..."
+bash "${SCRIPT_DIR}/storage/teardown_storage.sh" \
+  || die "Storage teardown failed. Inspect the output above before continuing."
 
 if [[ -z "${VPC_ID}" ]]; then
   log "No unicircle-vpc found in ${AWS_REGION}. Skipping VPC teardown steps."
@@ -229,18 +236,28 @@ REM_NATS="$(aws ec2 describe-nat-gateways --region "${AWS_REGION}" \
   --query 'NatGateways[].NatGatewayId' --output text)"
 REM_EIPS="$(aws ec2 describe-addresses --region "${AWS_REGION}" \
   --query 'Addresses[].AllocationId' --output text)"
+REM_BUCKETS="$(aws s3api list-buckets --region "${AWS_REGION}" \
+  --query 'Buckets[].Name' --output text 2>/dev/null | tr '\t' '\n' | grep -E '^unicircle-cse363-' || true)"
+if [[ -z "${REM_BUCKETS}" && -n "${S3_BUCKET_NAME:-}" ]] \
+  && aws s3api head-bucket --bucket "${S3_BUCKET_NAME}" --region "${AWS_REGION}" >/dev/null 2>&1; then
+  REM_BUCKETS="${S3_BUCKET_NAME}"
+fi
 
 cat <<EOF
 Post-cleanup audit (${AWS_REGION}):
   Remaining EC2 instances (Project=${PROJECT_TAG}) : ${REM_INSTANCES:-<none>}
   Remaining VPCs (Project=${PROJECT_TAG})          : ${REM_VPCS:-<none>}
   Unattached EBS volumes (Project=${PROJECT_TAG})  : ${REM_VOLS:-<none>}
+  Remaining project S3 buckets                     : ${REM_BUCKETS:-<none>}
   Active NAT Gateways                              : ${REM_NATS:-<none>}
   Allocated Elastic IPs                            : ${REM_EIPS:-<none>}
 EOF
 
 if [[ -n "${REM_VOLS}" && "${REM_VOLS}" != "None" ]]; then
-  printf 'NOTE: Unattached EBS data volumes remain (%s). Delete manually after verifying Role 3 backup/restore cleanup.\n' "${REM_VOLS}"
+  printf 'NOTE: Unattached EBS data volumes remain (%s). Inspect teardown errors above.\n' "${REM_VOLS}"
+fi
+if [[ -n "${REM_BUCKETS}" ]]; then
+  printf 'NOTE: Project S3 bucket(s) remain (%s). Inspect teardown errors above.\n' "${REM_BUCKETS}"
 fi
 
 if [[ -f "${STATE_FILE}" ]]; then

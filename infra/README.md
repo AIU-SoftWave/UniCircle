@@ -19,8 +19,11 @@ This directory contains idempotent, parameterized **AWS CLI v2** scripts that pr
 | `infra/vpc/provision_vpc.sh` | Yes | Idempotently provisions `unicircle-vpc`, IGW, public/private subnets, route tables, `$0/hr` `vpce-s3`, `unicircle-sg-app` (`Name=sg-app`), and `unicircle-sg-db` (`Name=sg-db`) |
 | `infra/ec2/provision_ec2.sh` | Yes | Resolves latest Amazon Linux 2023 AMI via SSM and launches `unicircle-app-ec2` (+ `unicircle-db-ec2` in `2-ec2` mode) with boot timing |
 | `infra/ec2/manage_instances.sh` | Yes | `start` (DB first, then App, IP refresh, SSH CIDR rotation), `stop` (credit conservation), and `status` |
+| `infra/storage/provision_storage.sh` | Yes | Idempotently creates/attaches the 10 GiB encrypted `gp3` EBS data volume (`unicircle-db-data`) in the target host's AZ and creates the private versioned SSE-S3 bucket with Block Public Access ON |
+| `infra/storage/mount_data_volume.sh` | Yes | Host-side (run as `ec2-user` on the DB-bearing host): formats the attached volume `ext4` when empty, mounts at `/mnt/db-data`, and persists UUID in `/etc/fstab` with `nofail` |
+| `infra/storage/teardown_storage.sh` | Yes | Deletes all S3 object versions + delete markers then the bucket, and detaches/deletes the EBS data volume; called by `infra/teardown.sh` |
 | `infra/verify_milestone_b.sh` | Yes | Captures redacted Markdown AWS CLI snapshots (scrubs 12-digit Account IDs and `OPERATOR_CIDR`) |
-| `infra/teardown.sh` | Yes | Deletes EC2, VPC Endpoint, SGs (breaking circular SG references), route tables, subnets, IGW, and VPC in reverse dependency order (`T7`/`R8`) |
+| `infra/teardown.sh` | Yes | Deletes EC2, persistent storage (S3 bucket versions + EBS data volume), VPC Endpoint, SGs (breaking circular SG references), route tables, subnets, IGW, and VPC in reverse dependency order (`T7`/`R8`) |
 
 ---
 
@@ -89,7 +92,7 @@ echo "$(curl -fsS https://checkip.amazonaws.com)/32"
 ./infra/teardown.sh          # Interactive confirmation (type 'teardown')
 ./infra/teardown.sh --yes    # Non-interactive teardown
 ```
-- Terminates EC2 instances, deletes `vpce-s3`, revokes circular `sg-app <-> sg-db` rules before deleting Security Groups, disassociates/deletes custom route tables, deletes subnets, detaches/deletes `unicircle-igw`, deletes `unicircle-vpc`, and runs a post-cleanup audit confirming zero orphaned compute/network/NAT/EIP resources.
+- Terminates EC2 instances, deletes persistent storage (the S3 bucket with all object versions and delete markers, then the EBS data volume), deletes `vpce-s3`, revokes circular `sg-app <-> sg-db` rules before deleting Security Groups, disassociates/deletes custom route tables, deletes subnets, detaches/deletes `unicircle-igw`, deletes `unicircle-vpc`, and runs a post-cleanup audit confirming zero orphaned compute/storage/network/NAT/EIP resources.
 
 ---
 
@@ -212,3 +215,52 @@ status with redacted output in the Learner Lab evidence for Issue #26.
 On pull requests targeting `main`, `.github/workflows/ci-app.yml` builds the
 .NET 10 API and test project with Roslyn checks, runs unit tests, validates the
 EC2 Compose configurations, and builds the API Docker image.
+
+---
+
+## 7. Persistent Storage — EBS Data Volume & Private Versioned S3 (Issue #22)
+
+- **Architecture & mount runbook:** [`docs/03-architecture/STORAGE.md`](../docs/03-architecture/STORAGE.md)
+- **Redacted live evidence:** [`docs/07-verification/M2_EBS_S3_STORAGE.md`](../docs/07-verification/M2_EBS_S3_STORAGE.md)
+
+### Step 7.1: Provision the dedicated EBS volume and S3 bucket
+
+Run after Steps 1–3 (VPC and EC2 are running):
+
+```bash
+./infra/storage/provision_storage.sh
+```
+
+- Creates/attaches a 10 GiB encrypted `gp3` volume (`unicircle-db-data`) in the same AZ as the DB-bearing host (`unicircle-db-ec2` in `2-ec2` mode; `unicircle-app-ec2` in `single-ec2` mode).
+- Creates a private S3 bucket with Block Public Access ON, Versioning ON, default SSE-S3 (`AES256`), bucket-owner enforced ownership, and `Project=CSE363`/`ManagedBy=cli` tags.
+- Is safe to re-run (reuses existing volume/bucket) and writes `EBS_DATA_VOLUME_ID`, `EBS_DATA_AZ`, `EBS_DATA_HOST_NAME`, `S3_BUCKET_NAME`, `S3_BUCKET_REGION`, `S3_BUCKET_ARN` into gitignored `infra/state.env`.
+
+### Step 7.2: Mount the volume at `/mnt/db-data` on the DB-bearing host
+
+The DB host is private, so use the two-hop bastion through `unicircle-app-ec2`:
+
+```bash
+source infra/state.env
+KEY_PATH="<PATH_TO_LAB_KEY.pem>"
+
+scp -i "$KEY_PATH" -o ProxyJump="ec2-user@$APP_PUBLIC_IP" \
+    infra/storage/mount_data_volume.sh "ec2-user@$DB_PRIVATE_IP:~/"
+
+ssh -i "$KEY_PATH" -o ProxyJump="ec2-user@$APP_PUBLIC_IP" \
+    "ec2-user@$DB_PRIVATE_IP" "bash ~/mount_data_volume.sh $EBS_DATA_VOLUME_ID"
+```
+
+The helper formats the volume `ext4` only when empty, mounts it at `/mnt/db-data`, and appends a UUID-based `/etc/fstab` line with `nofail`. Then verify (and optionally reboot):
+
+```bash
+# On the DB host:
+findmnt /mnt/db-data
+df -hT /mnt/db-data
+grep '/mnt/db-data' /etc/fstab
+```
+
+`infra/scripts/ec2-bootstrap.sh` already depends on this `/etc/fstab` entry and creates `/mnt/db-data/postgres` itself (`0700`). Do not pre-create that subdirectory.
+
+### Step 7.3: Teardown
+
+`./infra/teardown.sh` now invokes `infra/storage/teardown_storage.sh`, which removes **all S3 object versions and delete markers** before deleting the bucket, then detaches and deletes the EBS data volume. The post-cleanup audit reports any remaining project bucket (`unicircle-cse363-*`) and unattached EBS volume. For isolated tests, override `S3_BUCKET_NAME` and `EBS_DATA_VOLUME_ID` when calling the helper directly.
