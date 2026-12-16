@@ -260,6 +260,7 @@ route `/health` publicly for reachability checks and shall not expose
 | `POST` | `/api/auth/tokens` | Yes - cookie session only | Create a personal bearer token for the MCP server; the plaintext value is returned only once. | `201`, `400`, `401`, `403` |
 | `GET` | `/api/auth/tokens` | Yes - cookie session only | List the caller's tokens (metadata only, never token values). | `200`, `401`, `403` |
 | `DELETE` | `/api/auth/tokens/{tokenId}` | Yes - cookie session only | Revoke one of the caller's tokens. | `204`, `401`, `403`, `404` |
+| `GET` | `/api/auth/csrf` | Yes - cookie session | Return a fresh CSRF token for the `X-CSRF-TOKEN` header (the login response also returns one). | `200`, `401` |
 | `GET` | `/api/users/me` | Yes | Return the authenticated user's profile and role. | `200`, `401` |
 | `GET` | `/api/student-families` | Yes | List student families for discovery and filtering. | `200`, `401` |
 | `POST` | `/api/activities` | Yes - Organizer/Admin | Create and publish an activity with its family, title, schedule, venue, and seat capacity. | `201`, `400`, `401`, `403` |
@@ -394,8 +395,8 @@ The backend shall enforce role-based access control and resource
 ownership on every protected operation.
 
 The authentication and authorization mechanism is defined in
-[`ADR-004`](../04-adr/ADR-004-auth.md) (`Proposed`; implementation
-waits for `Accepted`, per the `AGENTS.md` ADR-first policy):
+[`ADR-004`](../04-adr/ADR-004-auth.md) (`Accepted`; cookie session,
+RBAC and ownership implemented in `#47`, bearer tokens in `#70`):
 
 - **Passwords:** salted PBKDF2-HMAC-SHA512 hashes via ASP.NET Core
   Identity `PasswordHasher` (210,000 iterations); plaintext passwords

@@ -15,11 +15,19 @@ services:
       DB_USER: ${DB_USER:?set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+      # Only read when SEED_SAMPLE_DATA=true; every synthetic seed user signs in with it.
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+      # Keep true behind HTTPS (Caddy). false only for local http://localhost demos.
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      DATA_PROTECTION_KEYS_DIR: /var/lib/unicircle/keys
       DB_STARTUP_RETRIES: ${DB_STARTUP_RETRIES:-30}
     ports:
       # Loopback by default: /health/ready stays internal and clients cannot
       # bypass the reverse proxy. Set APP_BIND_IP in .env to change it.
       - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    volumes:
+      # Session keys survive container recreation, so users stay signed in (ADR-004).
+      - api_keys:/var/lib/unicircle/keys
     depends_on:
       db:
         condition: service_healthy
@@ -60,3 +68,4 @@ networks:
 
 volumes:
   db_data: {}
+  api_keys: {}

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Json;
 using Npgsql;
 using UniCircle.Api.Activities;
+using UniCircle.Api.Auth;
 using UniCircle.Api.Database;
 using UniCircle.Api.Http;
 
@@ -16,6 +17,8 @@ builder.Services.AddSingleton(_ =>
     NpgsqlDataSource.Create(DatabaseSettings.BuildConnectionString(builder.Configuration)));
 builder.Services.AddSingleton<Migrator>();
 builder.Services.AddSingleton<SampleData>();
+builder.Services.AddHostedService<DatabaseStartup>();
+builder.AddUniCircleAuth();
 
 builder.Services.Configure<JsonOptions>(o =>
 {
@@ -51,8 +54,11 @@ app.UseStatusCodePages(async context =>
     var response = context.HttpContext.Response;
     var body = response.StatusCode switch
     {
+        StatusCodes.Status401Unauthorized => new ApiError("UNAUTHENTICATED", "Sign in to use this endpoint."),
+        StatusCodes.Status403Forbidden => new ApiError("FORBIDDEN", "You are not allowed to perform this action."),
         StatusCodes.Status404NotFound => new ApiError("NOT_FOUND", "The requested resource was not found."),
         StatusCodes.Status405MethodNotAllowed => new ApiError("METHOD_NOT_ALLOWED", "This method is not allowed here."),
+        StatusCodes.Status429TooManyRequests => new ApiError("RATE_LIMITED", "Too many requests. Try again later."),
         _ => new ApiError("HTTP_ERROR", "The request failed."),
     };
     await response.WriteAsJsonAsync(new ErrorEnvelope(body),
@@ -60,8 +66,10 @@ app.UseStatusCodePages(async context =>
             .GetRequiredService<Microsoft.Extensions.Options.IOptions<JsonOptions>>().Value.SerializerOptions);
 });
 
+app.UseUniCircleAuth();
+
 // Liveness: no database call, so a database restart never restarts the API container (SRS §5).
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 // Readiness: checks the database. Internal only; the reverse proxy must not expose it.
 app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken ct) =>
@@ -79,44 +87,13 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken ct) =>
     {
         return ApiErrors.DatabaseUnavailable();
     }
-});
+}).AllowAnonymous();
 
+app.MapAuthEndpoints();
 app.MapActivityEndpoints();
 
-await PrepareDatabaseAsync(app);
+// Migration and seeding run in DatabaseStartup (a hosted service) before the server listens.
 app.Run();
 
-// The database may start after the API (or live on another EC2 host, where Compose
-// depends_on cannot help), so retry the connection before migrating.
-static async Task PrepareDatabaseAsync(WebApplication app)
-{
-    var log = app.Logger;
-    var attempts = int.TryParse(app.Configuration["DB_STARTUP_RETRIES"], out var n) ? n : 30;
-    for (var attempt = 1; ; attempt++)
-    {
-        try
-        {
-            await app.Services.GetRequiredService<Migrator>().MigrateAsync(CancellationToken.None);
-            break;
-        }
-        catch (Exception e) when (IsTransient(e) && attempt < attempts)
-        {
-            log.LogWarning("Database not reachable (attempt {Attempt}/{Max}): {Message}",
-                attempt, attempts, e.Message);
-            await Task.Delay(TimeSpan.FromSeconds(2));
-        }
-    }
-
-    if (string.Equals(app.Configuration["SEED_SAMPLE_DATA"], "true", StringComparison.OrdinalIgnoreCase))
-        await app.Services.GetRequiredService<SampleData>().SeedAsync(CancellationToken.None);
-}
-
-// Retry only "not reachable yet" errors. Wrong password, missing database or a bad
-// migration are configuration/code errors and should stop the container immediately.
-static bool IsTransient(Exception e) => e switch
-{
-    PostgresException pg => pg.SqlState is "57P03" /* starting up */ or "53300" /* too many connections */,
-    // SocketException: the database host name does not resolve yet (container not started).
-    NpgsqlException or TimeoutException or System.Net.Sockets.SocketException => true,
-    _ => false,
-};
+// Lets the test project start the API in memory (WebApplicationFactory<Program>).
+public partial class Program;

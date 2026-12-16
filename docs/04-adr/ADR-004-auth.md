@@ -1,10 +1,10 @@
 # ADR-004: Authentication & Authorization — Browser Session + Per-User Bearer Tokens, RBAC
 
-- **Status:** `Proposed` *(flips to `Accepted` upon reviewer sign-off; blocks API auth implementation)*
+- **Status:** `Accepted` *(merged in PR #78 on 2026-12-16; reviewer sign-off on the implementation PR for `#47` confirms acceptance)*
 - **Date:** `2026-12-16`
 - **Owner / Author:** `@AbooSalh`
 - **Reviewers:** `@Omaral-Mukhtar`, `@Slim-Hady`, `@yomnaElmenawy`
-- **Linked Issue / PR:** `#46`
+- **Linked Issue / PR:** `#46` (decision), `#47` (implementation)
 
 | Field | Decision Record Details |
 | :--- | :--- |

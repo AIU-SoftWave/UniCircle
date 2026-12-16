@@ -1,0 +1,73 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UniCircle.Api.Auth;
+using UniCircle.Api.Database;
+
+namespace UniCircle.Api.Tests;
+
+/// <summary>
+/// Runs the real API pipeline in memory without a database: startup migration is removed,
+/// and tests that need a signed-in user send <c>X-Test-User: role[:guid]</c>. The test
+/// identity is built like a real cookie session (same claims and authentication type), so
+/// role policies, ownership and the CSRF check behave as they do in production.
+/// Only checks that fail before any database call are tested here.
+/// </summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>
+{
+    public const string TestUserHeader = "X-Test-User";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("DB_HOST", "db.invalid");
+        builder.UseSetting("DB_NAME", "unused");
+        builder.UseSetting("DB_USER", "unused");
+        builder.UseSetting("DB_PASSWORD", "unused");
+        builder.UseSetting("AUTH_COOKIE_SECURE", "false");
+
+        builder.ConfigureTestServices(services =>
+        {
+            var startup = services.Single(d => d.ImplementationType == typeof(DatabaseStartup));
+            services.Remove(startup);
+
+            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
+                TestAuthHandler.SchemeName, _ => { });
+            services.PostConfigure<PolicySchemeOptions>(AuthSetup.DefaultScheme, o =>
+            {
+                var real = o.ForwardDefaultSelector!;
+                o.ForwardDefaultSelector = ctx =>
+                    ctx.Request.Headers.ContainsKey(TestUserHeader) ? TestAuthHandler.SchemeName : real(ctx);
+            });
+        });
+    }
+
+    public HttpClient ClientAs(string? role, Guid? userId = null)
+    {
+        var client = CreateClient();
+        if (role is not null)
+            client.DefaultRequestHeaders.Add(TestUserHeader, $"{role}:{userId ?? Guid.NewGuid()}");
+        return client;
+    }
+}
+
+internal sealed class TestAuthHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    public const string SchemeName = "Test";
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var value = Request.Headers[ApiFactory.TestUserHeader].ToString().Split(':');
+        var principal = AuthClaims.CreatePrincipal(
+            Guid.Parse(value[1]), $"{value[0]}1@example.test", value[0], "test-stamp");
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
+    }
+}
