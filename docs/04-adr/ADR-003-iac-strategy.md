@@ -1,6 +1,6 @@
 # ADR-003: Infrastructure-as-Code Strategy — Terraform vs. AWS CLI v2 vs. CloudFormation
 
-- **Status:** `Proposed` *(optional, non-blocking; flips to `Accepted` upon review sign-off before `#36` writes `infra/terraform/`)*
+- **Status:** `Accepted` *(optional, non-blocking; approved by `@Omaral-Mukhtar` in PR #45, merged 2026-12-16; implemented in `#36`)*
 - **Date:** `2026-12-16`
 - **Owner / Author:** `@AbooSalh`
 - **Reviewers:** `@Omaral-Mukhtar`, `@muhammedhanii`, `@Slim-Hady`

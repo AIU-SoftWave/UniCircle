@@ -23,6 +23,7 @@ This directory contains idempotent, parameterized **AWS CLI v2** scripts that pr
 | `infra/storage/mount_data_volume.sh` | Yes | Host-side (run as `ec2-user` on the DB-bearing host): formats the attached volume `ext4` when empty, mounts at `/mnt/db-data`, and persists UUID in `/etc/fstab` with `nofail` |
 | `infra/storage/teardown_storage.sh` | Yes | Deletes all S3 object versions + delete markers then the bucket, and detaches/deletes the EBS data volume; called by `infra/teardown.sh` |
 | `infra/verify_milestone_b.sh` | Yes | Captures redacted Markdown AWS CLI snapshots (scrubs 12-digit Account IDs and `OPERATOR_CIDR`) |
+| `infra/terraform/` | Yes *(state/tfvars gitignored)* | **Optional** Terraform IaC ([`ADR-003`](../docs/04-adr/ADR-003-iac-strategy.md), Issue #36) codifying the same VPC/EC2/EBS/S3 topology with `ManagedBy=terraform`; complements (never replaces) these R7 CLI scripts — see [`infra/terraform/README.md`](terraform/README.md) |
 | `infra/teardown.sh` | Yes | Deletes EC2, persistent storage (S3 bucket versions + EBS data volume), VPC Endpoint, SGs (breaking circular SG references), route tables, subnets, IGW, and VPC in reverse dependency order (`T7`/`R8`) |
 
 ---

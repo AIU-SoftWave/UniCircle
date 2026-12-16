@@ -67,6 +67,16 @@ fi
 aws sts get-caller-identity --region "${AWS_REGION}" --query Account --output text >/dev/null \
   || die "AWS STS credentials are invalid or expired."
 
+# Safety guard (ADR-003 / #36): never tear down a Terraform-managed stack with
+# the CLI script — it would desync terraform.tfstate. Use `terraform destroy`.
+TF_MANAGED="$(aws ec2 describe-vpcs \
+  --region "${AWS_REGION}" \
+  --filters "Name=tag:Project,Values=${PROJECT_TAG}" "Name=tag:ManagedBy,Values=terraform" \
+  --query 'Vpcs[].VpcId' --output text)"
+if [[ -n "${TF_MANAGED}" && "${TF_MANAGED}" != "None" ]]; then
+  die "Found Terraform-managed VPC(s) (${TF_MANAGED}) tagged ManagedBy=terraform. Run 'terraform destroy' in infra/terraform instead of infra/teardown.sh."
+fi
+
 if [[ "${AUTO_CONFIRM}" != "true" ]]; then
   printf 'This will TERMINATE all EC2 instances, DELETE persistent storage (the S3 bucket with ALL object versions and the EBS data volume), and DELETE unicircle-vpc resources tagged Project=%s in %s.\n' \
     "${PROJECT_TAG}" "${AWS_REGION}"
