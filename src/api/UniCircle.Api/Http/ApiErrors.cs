@@ -27,6 +27,12 @@ internal static class ApiErrors
     public static IResult Conflict(string code, string message) =>
         Error(StatusCodes.Status409Conflict, code, message);
 
+    public static IResult PayloadTooLarge(string message) =>
+        Error(StatusCodes.Status413PayloadTooLarge, "FILE_TOO_LARGE", message);
+
+    public static IResult UnsupportedMediaType(string message) =>
+        Error(StatusCodes.Status415UnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", message);
+
     public static IResult TooManyRequests(string code, string message) =>
         Error(StatusCodes.Status429TooManyRequests, code, message);
 

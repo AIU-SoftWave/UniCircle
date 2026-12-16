@@ -22,8 +22,29 @@ and `docs/02-srs/SRS.md`. Database access uses plain SQL through `Npgsql`.
 | `GET` | `/api/activities?family_id=&from=&to=&limit=&offset=` | signed in | Filtered, paginated activities (published-only for students; organizers also see own non-published; admin sees all). |
 | `GET` | `/api/activities/{activityId}` | signed in | Activity details with `seat_capacity`, `registered_count`, and `remaining_seats`. |
 | `PATCH` | `/api/activities/{activityId}` | organizer of that family, or admin | Partial update of title, schedule, venue, `seat_capacity` (`409` if below `registered_count`), or `status` (`published`/`archived`). |
+| `POST` | `/api/activities/{activityId}/attachments/upload-url` | organizer of that family, or admin | Validate kind/type/size (`400`/`413`/`415`) and return a 5-minute presigned POST for a poster (`image/png`/`image/jpeg` ≤ 5 MB) or rulebook (`application/pdf` ≤ 10 MB). Inserts a `pending` row. |
+| `POST` | `/api/activities/{activityId}/attachments/{attachmentId}/confirm` | organizer of that family, or admin | `HeadObject` check of stored type/size; records `s3_version_id` + `confirmed_at` and confirms the row (`409` if not uploaded/already confirmed/mismatch). |
+| `GET` | `/api/activities/{activityId}/attachments` | signed in | Confirmed current poster and rulebook versions only (`{ "items": [...] }`). Pending uploads are hidden. |
+| `GET` | `/api/activities/{activityId}/attachments/{attachmentId}/download-url` | signed in | 15-minute presigned GET pinned to the stored `VersionId` (confirmed attachments only). |
+| `POST` | `/api/users/me/cv/upload-url` | student | PDF ≤ 10 MB presigned POST; optional `registration_id` must belong to the caller (`403 REGISTRATION_NOT_OWNED`). Key `users/<user-id>/cvs/<uuid>.pdf`. |
+| `POST` | `/api/users/me/cv/{attachmentId}/confirm` | student | Confirm the caller's own CV upload (`HeadObject` check); another user's CV returns `404`. |
+| `GET` | `/api/users/me/cv/download-url` | student | 15-minute presigned GET for the caller's latest confirmed CV (`404` if none). |
 
 Errors use the SRS §5.3 envelope: `{"error":{"code":"VALIDATION_ERROR","message":"...","details":[...]}}`.
+
+### S3 attachments (Issue #50, ADR-002)
+
+- S3 access uses `AWSSDK.S3` with the SDK **default credential chain** only. On EC2 this is
+  the attached `LabInstanceProfile` via IMDSv2; no static AWS access keys are read or required.
+- `S3_BUCKET` and `AWS_REGION` configure the private, versioned bucket.
+- Posters share the stable key `activities/<activityId>/posters/poster`; rulebooks share
+  `activities/<activityId>/rulebooks/rulebook.pdf`, so each confirmed re-upload records a
+  new `s3_version_id` on a new `attachments` row. The current version is the latest
+  confirmed row per kind/stable key. CVs use a unique `users/<userId>/cvs/<uuid>.pdf` key.
+- Presigned POST policies fix `Content-Type` and `content-length-range`; upload URLs expire
+  after 5 minutes and version-pinned download URLs after 15 minutes.
+- `IObjectStorage` (in `Storage/`) wraps presigning, `HeadObject` and server-side puts so
+  tests use an in-memory fake and Issue #51 can reuse the same service for roster CSVs.
 
 ### Authentication rules (ADR-004)
 
@@ -64,6 +85,8 @@ All use the password from `SEED_USER_PASSWORD` in your untracked `.env`.
 | `AUTH_COOKIE_SECURE` | no | `true` | `false` drops the `Secure` flag and `__Host-` prefix, for local `http://` demos only |
 | `DATA_PROTECTION_KEYS_DIR` | no | per-user default | Where cookie-encryption keys are kept (Compose: `/var/lib/unicircle/keys` on the `api_keys` volume) |
 | `DB_STARTUP_RETRIES` | no | `30` | Connection attempts (2 s apart) before startup fails |
+| `S3_BUCKET` | yes | — | Private versioned S3 bucket for posters, rulebooks, CVs and roster exports (placeholder in `.env.example`) |
+| `AWS_REGION` | no | `us-east-1` | AWS region for S3 (`us-east-1` or `us-west-2`); credentials come from `LabInstanceProfile` on EC2 |
 
 On start, the API applies the SQL files in `UniCircle.Api/Database/Migrations/` in
 name order (tracked in `schema_migrations`). Add a new numbered file for schema changes;
@@ -105,8 +128,10 @@ curl -s -b jar -c jar -X POST localhost:8080/api/auth/logout -H "X-CSRF-TOKEN: $
 ## Tests
 
 Unit tests cover validation, password hashing, lockout and session re-check rules, family
-ownership, and in-memory HTTP tests (`WebApplicationFactory`, no database) for `401`,
-`403`, CSRF rejection and the login rate limit.
+ownership, attachment rules, and in-memory HTTP tests (`WebApplicationFactory`, no database,
+in-memory `IObjectStorage`/`IAttachmentStore` fakes, so no AWS calls) for `401`, `403`, `404`,
+`409`, `413`, `415`, CSRF rejection, cross-user CV denial, confirm mismatches, stable
+versioned keys and hiding pending uploads.
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src/UniCircle.Api.Tests mcr.microsoft.com/dotnet/sdk:10.0 dotnet test

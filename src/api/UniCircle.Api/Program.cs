@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Json;
 using Npgsql;
 using UniCircle.Api.Activities;
+using UniCircle.Api.Attachments;
 using UniCircle.Api.Auth;
 using UniCircle.Api.Database;
 using UniCircle.Api.Http;
 using UniCircle.Api.Registrations;
+using UniCircle.Api.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +23,8 @@ builder.Services.AddSingleton<SampleData>();
 builder.Services.AddSingleton<IActivityStore, PostgresActivityStore>();
 builder.Services.AddHostedService<DatabaseStartup>();
 builder.AddUniCircleAuth();
+builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
+builder.Services.AddSingleton<IAttachmentStore, PostgresAttachmentStore>();
 
 builder.Services.Configure<JsonOptions>(o =>
 {
@@ -94,6 +98,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken ct) =>
 app.MapAuthEndpoints();
 app.MapActivityEndpoints();
 app.MapRegistrationEndpoints();
+app.MapAttachmentEndpoints();
 
 // Migration and seeding run in DatabaseStartup (a hosted service) before the server listens.
 app.Run();
