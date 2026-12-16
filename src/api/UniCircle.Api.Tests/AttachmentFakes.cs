@@ -1,3 +1,4 @@
+using UniCircle.Api.Activities;
 using UniCircle.Api.Attachments;
 using UniCircle.Api.Storage;
 
@@ -64,8 +65,9 @@ internal sealed class InMemoryAttachmentStore : IAttachmentStore
     private readonly Dictionary<Guid, Guid> _registrations = new();
     private readonly Dictionary<Guid, AttachmentRecord> _attachments = new();
 
-    public void AddActivity(Guid activityId, Guid studentFamilyId, Guid organizerId) =>
-        _activities[activityId] = new ActivityInfo(activityId, studentFamilyId, organizerId);
+    public void AddActivity(
+        Guid activityId, Guid studentFamilyId, Guid organizerId, string status = ActivityStatuses.Published) =>
+        _activities[activityId] = new ActivityInfo(activityId, studentFamilyId, organizerId, status);
 
     public void AddRegistration(Guid registrationId, Guid studentId) =>
         _registrations[registrationId] = studentId;

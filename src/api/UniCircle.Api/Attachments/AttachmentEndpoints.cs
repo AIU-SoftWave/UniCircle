@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using UniCircle.Api.Activities;
 using UniCircle.Api.Auth;
 using UniCircle.Api.Http;
 using UniCircle.Api.Storage;
@@ -220,9 +221,10 @@ internal static class AttachmentEndpoints
     }
 
     private static async Task<IResult> ListActivityAttachments(
-        Guid activityId, IAttachmentStore store, CancellationToken ct)
+        Guid activityId, ClaimsPrincipal user, IAttachmentStore store, CancellationToken ct)
     {
-        if (await store.FindActivityAsync(activityId, ct) is null)
+        var activity = await store.FindActivityAsync(activityId, ct);
+        if (activity is null || !ActivityVisibility.For(user).CanView(activity.Status, activity.OrganizerId))
             return ApiErrors.NotFound("Activity");
 
         var records = await store.ListCurrentConfirmedForActivityAsync(activityId, ct);
@@ -235,12 +237,14 @@ internal static class AttachmentEndpoints
     private static async Task<IResult> DownloadActivityAttachment(
         Guid activityId,
         Guid attachmentId,
+        ClaimsPrincipal user,
         IAttachmentStore store,
         IObjectStorage storage,
         TimeProvider time,
         CancellationToken ct)
     {
-        if (await store.FindActivityAsync(activityId, ct) is null)
+        var activity = await store.FindActivityAsync(activityId, ct);
+        if (activity is null || !ActivityVisibility.For(user).CanView(activity.Status, activity.OrganizerId))
             return ApiErrors.NotFound("Activity");
 
         var record = await store.FindByIdAsync(attachmentId, ct);

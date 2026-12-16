@@ -448,8 +448,6 @@ public sealed class ActivityEndpointTests : IDisposable
         }
 
         private static bool IsVisible(StoredActivity a, ActivityVisibility visibility) =>
-            visibility.CanSeeAll
-            || a.Status == ActivityStatuses.Published
-            || (visibility.OwnedByOrganizerId is Guid callerId && a.FamilyOrganizerId == callerId);
+            visibility.CanView(a.Status, a.FamilyOrganizerId);
     }
 }

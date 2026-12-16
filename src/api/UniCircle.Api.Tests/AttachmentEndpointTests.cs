@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using UniCircle.Api.Activities;
 using UniCircle.Api.Auth;
 using Xunit;
 
@@ -378,6 +379,62 @@ public class AttachmentEndpointTests : IDisposable
         var listRoot = await ReadJsonAsync(await student.GetAsync(basePath));
         var items = listRoot.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("kind").GetString()).ToList();
         Assert.Equal(["poster", "rulebook"], items);
+    }
+
+    [Theory]
+    [InlineData(ActivityStatuses.Draft)]
+    [InlineData(ActivityStatuses.Archived)]
+    public async Task Unpublished_activity_attachments_are_hidden_from_students_and_other_organizers(string status)
+    {
+        var hiddenActivityId = Guid.NewGuid();
+        _factory.AttachmentStore.AddActivity(hiddenActivityId, _familyId, _organizerId, status);
+        var basePath = $"/api/activities/{hiddenActivityId}/attachments";
+
+        var owner = await _factory.MutatingClientAsAsync(Roles.Organizer, _organizerId);
+        var (attachmentId, key) = await UploadAsync(owner, $"{basePath}/upload-url", PosterUpload());
+        _factory.ObjectStorage.SimulateUpload(key, "image/png", 1024, "v1");
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsync($"{basePath}/{attachmentId}/confirm", null)).StatusCode);
+
+        // Students cannot list or download attachments of draft/archived activities (404, never leaks existence).
+        var student = _factory.ClientAs(Roles.Student, _studentId);
+        var studentList = await student.GetAsync(basePath);
+        Assert.Equal(HttpStatusCode.NotFound, studentList.StatusCode);
+        Assert.Equal("NOT_FOUND", await ErrorCodeAsync(studentList));
+
+        var studentDownload = await student.GetAsync($"{basePath}/{attachmentId}/download-url");
+        Assert.Equal(HttpStatusCode.NotFound, studentDownload.StatusCode);
+        Assert.Equal("NOT_FOUND", await ErrorCodeAsync(studentDownload));
+
+        // Non-owning organizers also cannot read draft/archived activities in other families.
+        var otherOrganizer = _factory.ClientAs(Roles.Organizer, _otherOrganizerId);
+        var otherList = await otherOrganizer.GetAsync(basePath);
+        Assert.Equal(HttpStatusCode.NotFound, otherList.StatusCode);
+        Assert.Equal("NOT_FOUND", await ErrorCodeAsync(otherList));
+
+        var otherDownload = await otherOrganizer.GetAsync($"{basePath}/{attachmentId}/download-url");
+        Assert.Equal(HttpStatusCode.NotFound, otherDownload.StatusCode);
+        Assert.Equal("NOT_FOUND", await ErrorCodeAsync(otherDownload));
+
+        Assert.Empty(_factory.ObjectStorage.DownloadCalls);
+
+        // Owning organizer can list and download attachments of their own draft/archived activity.
+        var ownerList = await owner.GetAsync(basePath);
+        Assert.Equal(HttpStatusCode.OK, ownerList.StatusCode);
+        var ownerItems = (await ReadJsonAsync(ownerList)).GetProperty("items").EnumerateArray().ToList();
+        Assert.Single(ownerItems);
+
+        var ownerDownload = await owner.GetAsync($"{basePath}/{attachmentId}/download-url");
+        Assert.Equal(HttpStatusCode.OK, ownerDownload.StatusCode);
+
+        // Admin can list and download attachments of draft/archived activities.
+        var admin = _factory.ClientAs(Roles.Admin, Guid.NewGuid());
+        var adminList = await admin.GetAsync(basePath);
+        Assert.Equal(HttpStatusCode.OK, adminList.StatusCode);
+        var adminItems = (await ReadJsonAsync(adminList)).GetProperty("items").EnumerateArray().ToList();
+        Assert.Single(adminItems);
+
+        var adminDownload = await admin.GetAsync($"{basePath}/{attachmentId}/download-url");
+        Assert.Equal(HttpStatusCode.OK, adminDownload.StatusCode);
     }
 
     [Fact]

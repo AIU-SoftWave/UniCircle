@@ -2,7 +2,7 @@ using Npgsql;
 
 namespace UniCircle.Api.Attachments;
 
-internal sealed record ActivityInfo(Guid Id, Guid StudentFamilyId, Guid OrganizerId);
+internal sealed record ActivityInfo(Guid Id, Guid StudentFamilyId, Guid OrganizerId, string Status);
 
 internal sealed record AttachmentRecord(
     Guid Id,
@@ -54,7 +54,7 @@ internal sealed class PostgresAttachmentStore(NpgsqlDataSource dataSource) : IAt
     public async Task<ActivityInfo?> FindActivityAsync(Guid activityId, CancellationToken ct)
     {
         await using var cmd = dataSource.CreateCommand("""
-            SELECT a.id, a.student_family_id, f.organizer_id
+            SELECT a.id, a.student_family_id, f.organizer_id, a.status
             FROM activities a
             JOIN student_families f ON f.id = a.student_family_id
             WHERE a.id = @id
@@ -62,7 +62,7 @@ internal sealed class PostgresAttachmentStore(NpgsqlDataSource dataSource) : IAt
         cmd.Parameters.AddWithValue("id", activityId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct)) return null;
-        return new ActivityInfo(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2));
+        return new ActivityInfo(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3));
     }
 
     public async Task<Guid?> FindRegistrationOwnerAsync(Guid registrationId, CancellationToken ct)
