@@ -10,10 +10,10 @@ RUN npm run build
 FROM public.ecr.aws/docker/library/caddy:2-alpine
 RUN addgroup -S -g 10001 caddy \
     && adduser -S -D -H -u 10001 -G caddy caddy \
-    && mkdir -p /data/caddy /config/caddy /srv \
-    && chown -R caddy:caddy /data /config /srv \
+    && mkdir -p /data/caddy /config/caddy \
+    && chown -R caddy:caddy /data /config \
     && setcap cap_net_bind_service=+ep /usr/bin/caddy
-COPY --chown=caddy:caddy infra/caddy/Caddyfile /etc/caddy/Caddyfile
-COPY --from=web-build --chown=caddy:caddy /app/dist /srv
+COPY infra/caddy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=web-build /app/dist /srv
 USER caddy
 EXPOSE 80 443 443/udp
