@@ -68,7 +68,7 @@ aws sts get-caller-identity --region "${AWS_REGION}" --query Account --output te
   || die "AWS STS credentials are invalid or expired."
 
 if [[ "${AUTO_CONFIRM}" != "true" ]]; then
-  printf 'This will TERMINATE all EC2 instances and DELETE unicircle-vpc resources tagged Project=%s in %s.\n' \
+  printf 'This will TERMINATE all EC2 instances, DELETE persistent storage (the S3 bucket with ALL object versions and the EBS data volume), and DELETE unicircle-vpc resources tagged Project=%s in %s.\n' \
     "${PROJECT_TAG}" "${AWS_REGION}"
   read -r -p "Type 'teardown' to continue: " confirm
   if [[ "${confirm}" != "teardown" ]]; then

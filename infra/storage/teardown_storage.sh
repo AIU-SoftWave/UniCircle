@@ -28,6 +28,14 @@ die() {
   exit 1
 }
 
+DELETE_FILE=""
+cleanup_temp() {
+  if [[ -n "${DELETE_FILE}" && -f "${DELETE_FILE}" ]]; then
+    rm -f "${DELETE_FILE}"
+  fi
+}
+trap cleanup_temp EXIT
+
 # Keep explicit environment overrides (used for isolated tests) across sourcing.
 EXPLICIT_BUCKET="${S3_BUCKET_NAME-}"
 EXPLICIT_VOLUME="${EBS_DATA_VOLUME_ID-}"

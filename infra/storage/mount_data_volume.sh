@@ -78,8 +78,10 @@ if [[ -z "${VOLUME_UUID}" ]]; then
   die "Could not read filesystem UUID from ${REAL_DEV}."
 fi
 
-if sudo grep -q "^UUID=${VOLUME_UUID}[[:space:]]" /etc/fstab; then
-  log "UUID ${VOLUME_UUID} is already present in /etc/fstab."
+if sudo grep -qE "^UUID=${VOLUME_UUID}[[:space:]]+${MOUNT_POINT}[[:space:]]" /etc/fstab; then
+  log "UUID ${VOLUME_UUID} is already present in /etc/fstab for ${MOUNT_POINT}."
+elif sudo grep -q "^UUID=${VOLUME_UUID}[[:space:]]" /etc/fstab; then
+  die "UUID ${VOLUME_UUID} is already in /etc/fstab but not for ${MOUNT_POINT}. Inspect /etc/fstab before re-running."
 elif sudo grep -qE "[[:space:]]${MOUNT_POINT}[[:space:]]" /etc/fstab; then
   die "A different /etc/fstab entry already targets ${MOUNT_POINT}. Inspect /etc/fstab before re-running."
 else

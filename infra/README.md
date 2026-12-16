@@ -92,7 +92,7 @@ echo "$(curl -fsS https://checkip.amazonaws.com)/32"
 ./infra/teardown.sh          # Interactive confirmation (type 'teardown')
 ./infra/teardown.sh --yes    # Non-interactive teardown
 ```
-- Terminates EC2 instances, deletes `vpce-s3`, revokes circular `sg-app <-> sg-db` rules before deleting Security Groups, disassociates/deletes custom route tables, deletes subnets, detaches/deletes `unicircle-igw`, deletes `unicircle-vpc`, and runs a post-cleanup audit confirming zero orphaned compute/network/NAT/EIP resources.
+- Terminates EC2 instances, deletes persistent storage (the S3 bucket with all object versions and delete markers, then the EBS data volume), deletes `vpce-s3`, revokes circular `sg-app <-> sg-db` rules before deleting Security Groups, disassociates/deletes custom route tables, deletes subnets, detaches/deletes `unicircle-igw`, deletes `unicircle-vpc`, and runs a post-cleanup audit confirming zero orphaned compute/storage/network/NAT/EIP resources.
 
 ---
 

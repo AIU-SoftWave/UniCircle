@@ -125,14 +125,23 @@ if [[ "${EBS_DATA_VOLUME_ID}" == "None" ]]; then
 fi
 
 if [[ -n "${EBS_DATA_VOLUME_ID}" ]]; then
-  EXISTING_AZ="$(aws ec2 describe-volumes \
+  read -r EXISTING_AZ EXISTING_TYPE EXISTING_ENCRYPTED EXISTING_SIZE <<< "$(aws ec2 describe-volumes \
     --region "${AWS_REGION}" \
     --volume-ids "${EBS_DATA_VOLUME_ID}" \
-    --query 'Volumes[0].AvailabilityZone' --output text)"
+    --query 'Volumes[0].[AvailabilityZone,VolumeType,Encrypted,Size]' --output text)"
   if [[ "${EXISTING_AZ}" != "${TARGET_AZ}" ]]; then
     die "Existing volume ${EBS_DATA_VOLUME_ID} is in ${EXISTING_AZ}, but ${TARGET_INSTANCE_NAME} is in ${TARGET_AZ}. An EBS volume can only attach to an instance in the same AZ. Delete the old volume first."
   fi
-  log "Reusing existing EBS data volume: ${EBS_DATA_VOLUME_ID} (${EXISTING_AZ})"
+  if [[ "${EXISTING_ENCRYPTED}" != "True" ]]; then
+    die "Existing volume ${EBS_DATA_VOLUME_ID} is not encrypted (Encrypted=${EXISTING_ENCRYPTED}). Refusing to reuse it; delete it or create a replacement encrypted volume."
+  fi
+  if [[ "${EXISTING_TYPE}" != "${EBS_DATA_TYPE}" ]]; then
+    die "Existing volume ${EBS_DATA_VOLUME_ID} is type '${EXISTING_TYPE}', expected '${EBS_DATA_TYPE}'. Refusing to reuse it."
+  fi
+  if [[ "${EXISTING_SIZE}" != "${EBS_DATA_SIZE_GB}" ]]; then
+    log "WARNING: existing volume ${EBS_DATA_VOLUME_ID} is ${EXISTING_SIZE} GiB, not ${EBS_DATA_SIZE_GB} GiB; reusing as-is."
+  fi
+  log "Reusing existing EBS data volume: ${EBS_DATA_VOLUME_ID} (${EXISTING_AZ}, ${EXISTING_TYPE}, encrypted, ${EXISTING_SIZE} GiB)"
 else
   log "Creating ${EBS_DATA_SIZE_GB} GiB ${EBS_DATA_TYPE} encrypted EBS data volume in ${TARGET_AZ}..."
   EBS_DATA_VOLUME_ID="$(aws ec2 create-volume \
