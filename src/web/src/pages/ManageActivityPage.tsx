@@ -14,7 +14,7 @@ import {
 import type {
   Activity,
   ActivityAttachmentKind,
-  AttachmentItem,
+  AttachmentSummary,
   RosterExportResponse,
   StudentFamily,
 } from '../api/types';
@@ -34,7 +34,7 @@ const MAX_RULEBOOK_BYTES = 10 * 1024 * 1024; // 10 MB per SRS §4.2
 /**
  * Organizer Manage Activity page covering:
  * - Edit & Archive (#48: PATCH /api/activities/{activityId})
- * - Poster & Rulebook presigned-POST upload + confirm (TODO #50)
+ * - Poster & Rulebook presigned-POST upload + confirm + download (#50)
  * - Attendee CSV Roster export (TODO #51: POST /api/activities/{activityId}/roster-exports)
  */
 export function ManageActivityPage({ activityId }: { activityId: string }) {
@@ -58,15 +58,19 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     details?: string[];
   } | null>(null);
 
-  // Attachment upload state (TODO #50)
-  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
-  const [attachmentsTodo, setAttachmentsTodo] = useState(false);
+  // Attachment upload & listing state (wired to #50)
+  const [attachments, setAttachments] = useState<AttachmentSummary[]>([]);
+  const [attachmentsLoading, setAttachmentsLoading] = useState(true);
   const [uploadKind, setUploadKind] = useState<ActivityAttachmentKind>('poster');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadInputKey, setUploadInputKey] = useState(0);
   const [uploadBusy, setUploadBusy] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<{
-    kind: 'success' | 'error' | 'todo';
+    kind: 'success' | 'error';
+    title?: string;
     message: string;
+    details?: string[];
   } | null>(null);
 
   // Roster export state (TODO #51)
@@ -100,14 +104,19 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
   }, [activityId]);
 
   const loadAttachments = useCallback(async () => {
+    setAttachmentsLoading(true);
     try {
       const res = await listActivityAttachments(activityId);
-      setAttachments(Array.isArray(res) ? res : res.items);
-      setAttachmentsTodo(false);
+      setAttachments(res.items);
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setAttachmentsTodo(true);
-      }
+      const formatted = formatApiError(err);
+      setUploadNotice({
+        kind: 'error',
+        title: formatted.title,
+        message: formatted.message,
+      });
+    } finally {
+      setAttachmentsLoading(false);
     }
   }, [activityId]);
 
@@ -172,25 +181,49 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     setUploadNotice(null);
 
     if (!uploadFile) {
-      setUploadNotice({ kind: 'error', message: 'Select a file to upload.' });
+      setUploadNotice({ kind: 'error', title: 'No file selected', message: 'Select a file to upload.' });
+      return;
+    }
+    if (uploadFile.size <= 0) {
+      setUploadNotice({
+        kind: 'error',
+        title: 'Empty file',
+        message: 'The selected file is empty (0 bytes).',
+      });
       return;
     }
     if (uploadKind === 'poster') {
       if (uploadFile.type !== 'image/png' && uploadFile.type !== 'image/jpeg') {
-        setUploadNotice({ kind: 'error', message: 'Posters must be PNG or JPEG images.' });
+        setUploadNotice({
+          kind: 'error',
+          title: 'Unsupported file type (415)',
+          message: 'Posters must be PNG or JPEG images (image/png, image/jpeg).',
+        });
         return;
       }
       if (uploadFile.size > MAX_POSTER_BYTES) {
-        setUploadNotice({ kind: 'error', message: 'Posters must be 5 MB or smaller (SRS §4.2).' });
+        setUploadNotice({
+          kind: 'error',
+          title: 'File too large (413)',
+          message: 'Posters must be 5 MB or smaller (SRS §4.2).',
+        });
         return;
       }
     } else {
       if (uploadFile.type !== 'application/pdf') {
-        setUploadNotice({ kind: 'error', message: 'Rulebooks must be PDF files.' });
+        setUploadNotice({
+          kind: 'error',
+          title: 'Unsupported file type (415)',
+          message: 'Rulebooks must be PDF files (application/pdf).',
+        });
         return;
       }
       if (uploadFile.size > MAX_RULEBOOK_BYTES) {
-        setUploadNotice({ kind: 'error', message: 'Rulebooks must be 10 MB or smaller (SRS §4.2).' });
+        setUploadNotice({
+          kind: 'error',
+          title: 'File too large (413)',
+          message: 'Rulebooks must be 10 MB or smaller (SRS §4.2).',
+        });
         return;
       }
     }
@@ -199,40 +232,44 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     try {
       const presigned = await requestActivityAttachmentUploadUrl(activityId, {
         kind: uploadKind,
-        file_name: uploadFile.name,
         content_type: uploadFile.type,
         size_bytes: uploadFile.size,
+        file_name: uploadFile.name,
       });
       await uploadToPresignedPost(presigned.upload_url, presigned.fields, uploadFile);
       const confirmed = await confirmActivityAttachmentUpload(activityId, presigned.attachment_id);
       setUploadFile(null);
+      setUploadInputKey((k) => k + 1);
       setUploadNotice({
         kind: 'success',
-        message: `Uploaded ${confirmed.file_type}: ${confirmed.original_filename}.`,
+        title: `${confirmed.kind} uploaded`,
+        message: `Confirmed ${uploadFile.name} (${formatBytes(confirmed.size_bytes)}, S3 version ${confirmed.s3_version_id.slice(0, 12)}).`,
       });
       await loadAttachments();
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setUploadNotice({
-          kind: 'todo',
-          message:
-            'TODO (#50): /api/activities/{activityId}/attachments/* endpoints are not merged on the backend yet.',
-        });
-      } else {
-        setUploadNotice({ kind: 'error', message: formatApiError(err).message });
-      }
+      const formatted = formatApiError(err);
+      setUploadNotice({
+        kind: 'error',
+        title: formatted.title,
+        message: formatted.message,
+        details: formatted.details,
+      });
     } finally {
       setUploadBusy(false);
     }
   }
 
-  async function handleDownloadAttachment(att: AttachmentItem) {
+  async function handleDownloadAttachment(att: AttachmentSummary) {
+    setDownloadingId(att.attachment_id);
     setUploadNotice(null);
     try {
-      const res = await getActivityAttachmentDownloadUrl(activityId, att.id);
+      const res = await getActivityAttachmentDownloadUrl(activityId, att.attachment_id);
       window.open(res.download_url, '_blank', 'noopener,noreferrer');
     } catch (err) {
-      setUploadNotice({ kind: 'error', message: formatApiError(err).message });
+      const formatted = formatApiError(err);
+      setUploadNotice({ kind: 'error', title: formatted.title, message: formatted.message });
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -297,7 +334,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
         <StatusAlert
           kind="info"
           title="Different family organizer"
-          message="This activity belongs to a student family led by another organizer. Attempting to save or archive will be rejected by the API with NOT_FAMILY_ORGANIZER (403)."
+          message="This activity belongs to a student family led by another organizer. Attempting to save, archive, or upload attachments will be rejected by the API with NOT_FAMILY_ORGANIZER (403)."
         />
       )}
 
@@ -391,12 +428,19 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
 
       <section className="card stack">
         <h2>Versioned Poster &amp; Rulebook Upload</h2>
-        <StatusAlert
-          kind="todo"
-          title="Phase 2 backend integration (#50)"
-          message="Wired to presigned POST + confirm endpoints; re-uploading overwrites the stable S3 key to create a new version."
-        />
-        {uploadNotice && <StatusAlert kind={uploadNotice.kind} message={uploadNotice.message} />}
+        <p className="muted small">
+          Files upload directly to private Amazon S3 via short-lived presigned POST and are
+          confirmed with <code>HeadObject</code>. Re-uploading creates a new S3 version on the
+          stable key.
+        </p>
+        {uploadNotice && (
+          <StatusAlert
+            kind={uploadNotice.kind}
+            title={uploadNotice.title}
+            message={uploadNotice.message}
+            details={uploadNotice.details}
+          />
+        )}
 
         <form onSubmit={handleUploadAttachment} className="stack">
           <div className="grid-2">
@@ -404,7 +448,11 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
               <span>Attachment Type</span>
               <select
                 value={uploadKind}
-                onChange={(e) => setUploadKind(e.target.value as ActivityAttachmentKind)}
+                onChange={(e) => {
+                  setUploadKind(e.target.value as ActivityAttachmentKind);
+                  setUploadFile(null);
+                  setUploadInputKey((k) => k + 1);
+                }}
               >
                 <option value="poster">Poster (PNG/JPEG, max 5 MB)</option>
                 <option value="rulebook">Rulebook (PDF, max 10 MB)</option>
@@ -414,6 +462,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
             <label className="field">
               <span>File</span>
               <input
+                key={uploadInputKey}
                 type="file"
                 accept={uploadKind === 'poster' ? 'image/png,image/jpeg' : 'application/pdf,.pdf'}
                 onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
@@ -428,23 +477,29 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
           </div>
         </form>
 
-        {!attachmentsTodo && attachments.length > 0 && (
+        {attachmentsLoading ? (
+          <p className="muted small">Loading confirmed attachments…</p>
+        ) : attachments.length === 0 ? (
+          <p className="muted small">No confirmed posters or rulebooks yet.</p>
+        ) : (
           <ul className="item-list">
             {attachments.map((att) => (
-              <li key={att.id} className="item-row">
+              <li key={att.attachment_id} className="item-row">
                 <div>
-                  <strong>{att.original_filename}</strong>
+                  <strong>{att.file_name || att.kind}</strong>
                   <div className="muted small">
-                    {att.file_type} · {formatBytes(att.size_bytes)}
-                    {att.s3_version_id ? ` · version ${att.s3_version_id.slice(0, 10)}` : ''}
+                    {att.kind} · {att.content_type} · {formatBytes(att.size_bytes)} · version{' '}
+                    <code>{att.s3_version_id.slice(0, 12)}</code> · confirmed{' '}
+                    {formatDateTime(att.confirmed_at)}
                   </div>
                 </div>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
+                  disabled={downloadingId === att.attachment_id}
                   onClick={() => handleDownloadAttachment(att)}
                 >
-                  Download
+                  {downloadingId === att.attachment_id ? 'Preparing link…' : 'Download'}
                 </button>
               </li>
             ))}

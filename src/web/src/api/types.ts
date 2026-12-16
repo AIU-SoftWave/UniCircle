@@ -135,21 +135,21 @@ export interface StudentRegistrationItem {
   activity: RegistrationActivitySummary;
 }
 
-// TODO (#50): confirm exact S3 attachment / CV payloads once #50 merges.
+// S3 Presigned POST Attachments & CV contracts (#50)
 export type ActivityAttachmentKind = 'poster' | 'rulebook';
 
 export interface AttachmentUploadUrlRequest {
   kind: ActivityAttachmentKind;
-  file_name: string;
   content_type: string;
   size_bytes: number;
+  file_name?: string;
 }
 
 export interface CvUploadUrlRequest {
-  file_name: string;
   content_type: string;
   size_bytes: number;
   registration_id?: string;
+  file_name?: string;
 }
 
 export interface PresignedPostResponse {
@@ -160,22 +160,36 @@ export interface PresignedPostResponse {
   expires_at: string;
 }
 
-export interface AttachmentItem {
-  id: string;
-  activity_id?: string | null;
-  registration_id?: string | null;
-  file_type: 'poster' | 'rulebook' | 'cv' | 'roster' | string;
-  original_filename: string;
+export interface ConfirmAttachmentResponse {
+  attachment_id: string;
+  kind: 'poster' | 'rulebook' | 'cv' | 'roster' | string;
+  status: string;
+  s3_version_id: string;
   content_type: string;
   size_bytes: number;
-  s3_version_id?: string | null;
-  upload_status: 'pending' | 'confirmed' | string;
-  created_at: string;
-  confirmed_at?: string | null;
+  confirmed_at: string;
+}
+
+export interface AttachmentSummary {
+  attachment_id: string;
+  kind: 'poster' | 'rulebook' | 'cv' | 'roster' | string;
+  object_key: string;
+  content_type: string;
+  size_bytes: number;
+  s3_version_id: string;
+  confirmed_at: string;
+  file_name?: string | null;
+}
+
+export interface AttachmentListResponse {
+  items: AttachmentSummary[];
 }
 
 export interface DownloadUrlResponse {
+  attachment_id: string;
+  object_key: string;
   download_url: string;
+  s3_version_id: string;
   expires_at: string;
 }
 

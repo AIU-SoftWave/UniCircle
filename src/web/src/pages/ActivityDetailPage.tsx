@@ -3,13 +3,12 @@ import {
   cancelRegistration,
   getActivity,
   getActivityAttachmentDownloadUrl,
-  isEndpointUnavailable,
   listActivityAttachments,
   listMyRegistrations,
   listStudentFamilies,
   registerForActivity,
 } from '../api/client';
-import type { Activity, AttachmentItem, RegistrationResponse, StudentFamily } from '../api/types';
+import type { Activity, AttachmentSummary, RegistrationResponse, StudentFamily } from '../api/types';
 import { useAuth } from '../auth/useAuth';
 import { CapacityMeter, PageHeader, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
@@ -33,10 +32,14 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
     message: string;
   } | null>(null);
 
-  // Confirmed attachments state (TODO #50 backend)
-  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
-  const [attachmentsTodo, setAttachmentsTodo] = useState(false);
-  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  // Confirmed attachments state (wired to #50 endpoints)
+  const [attachments, setAttachments] = useState<AttachmentSummary[]>([]);
+  const [attachmentsLoading, setAttachmentsLoading] = useState(true);
+  const [attachmentError, setAttachmentError] = useState<{
+    title?: string;
+    message: string;
+  } | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const isStudent = user?.role === 'student';
   const isOrganizerOrAdmin = user?.role === 'organizer' || user?.role === 'admin';
@@ -78,17 +81,16 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
   }, [activityId, isStudent]);
 
   const loadAttachments = useCallback(async () => {
+    setAttachmentsLoading(true);
     setAttachmentError(null);
     try {
       const res = await listActivityAttachments(activityId);
-      setAttachments(Array.isArray(res) ? res : res.items);
-      setAttachmentsTodo(false);
+      setAttachments(res.items);
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setAttachmentsTodo(true);
-      } else {
-        setAttachmentError(formatApiError(err).message);
-      }
+      const formatted = formatApiError(err);
+      setAttachmentError({ title: formatted.title, message: formatted.message });
+    } finally {
+      setAttachmentsLoading(false);
     }
   }, [activityId]);
 
@@ -148,13 +150,17 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
     }
   }
 
-  async function handleDownloadAttachment(att: AttachmentItem) {
+  async function handleDownloadAttachment(att: AttachmentSummary) {
+    setDownloadingId(att.attachment_id);
     setAttachmentError(null);
     try {
-      const res = await getActivityAttachmentDownloadUrl(activityId, att.id);
+      const res = await getActivityAttachmentDownloadUrl(activityId, att.attachment_id);
       window.open(res.download_url, '_blank', 'noopener,noreferrer');
     } catch (err) {
-      setAttachmentError(formatApiError(err).message);
+      const formatted = formatApiError(err);
+      setAttachmentError({ title: formatted.title, message: formatted.message });
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -279,33 +285,36 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
 
       <section className="card stack">
         <h2>Posters &amp; Rulebooks</h2>
-        {attachmentsTodo ? (
+        {attachmentError && (
           <StatusAlert
-            kind="todo"
-            title="Pending backend (#50)"
-            message="GET /api/activities/{activityId}/attachments and presigned download URLs will activate once #50 merges."
+            kind="error"
+            title={attachmentError.title}
+            message={attachmentError.message}
           />
-        ) : attachmentError ? (
-          <StatusAlert kind="error" message={attachmentError} />
+        )}
+        {attachmentsLoading ? (
+          <p className="muted">Loading attachments…</p>
         ) : attachments.length === 0 ? (
           <p className="muted">No confirmed posters or rulebooks uploaded for this activity yet.</p>
         ) : (
           <ul className="item-list">
             {attachments.map((att) => (
-              <li key={att.id} className="item-row">
+              <li key={att.attachment_id} className="item-row">
                 <div>
-                  <strong>{att.original_filename}</strong>
+                  <strong>{att.file_name || att.kind}</strong>
                   <div className="muted small">
-                    {att.file_type} · {formatBytes(att.size_bytes)}
-                    {att.s3_version_id ? ` · version ${att.s3_version_id.slice(0, 10)}` : ''}
+                    {att.kind} · {att.content_type} · {formatBytes(att.size_bytes)} · version{' '}
+                    <code>{att.s3_version_id.slice(0, 12)}</code> · confirmed{' '}
+                    {formatDateTime(att.confirmed_at)}
                   </div>
                 </div>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
+                  disabled={downloadingId === att.attachment_id}
                   onClick={() => handleDownloadAttachment(att)}
                 >
-                  Download
+                  {downloadingId === att.attachment_id ? 'Preparing link…' : 'Download'}
                 </button>
               </li>
             ))}

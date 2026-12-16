@@ -39,13 +39,22 @@ const ERROR_CODE_TITLES: Record<string, string> = {
   DUPLICATE_REGISTRATION: 'Already registered',
   CAPACITY_BELOW_REGISTRATIONS: 'Capacity too low',
   ACTIVITY_ARCHIVED: 'Activity is archived',
-  NOT_FAMILY_ORGANIZER: 'Not the family organizer',
+  NOT_FAMILY_ORGANIZER: 'Not the family organizer (403)',
+  REGISTRATION_NOT_OWNED: 'Registration not owned (403)',
+  FILE_TOO_LARGE: 'File too large (413)',
+  UNSUPPORTED_MEDIA_TYPE: 'Unsupported file type (415)',
+  UPLOAD_NOT_FOUND: 'Upload not found in S3',
+  SIZE_MISMATCH: 'Uploaded file size mismatch',
+  VERSION_ID_MISSING: 'S3 versioning missing',
+  ALREADY_CONFIRMED: 'Upload already confirmed',
+  S3_UPLOAD_FAILED: 'Direct S3 upload failed',
+  NOT_FOUND: 'Not found (404)',
   ACCOUNT_LOCKED: 'Account temporarily locked',
   RATE_LIMITED: 'Too many requests',
   INVALID_CREDENTIALS: 'Invalid email or password',
   VALIDATION_ERROR: 'Please check the form',
-  FORBIDDEN: 'Access denied',
-  UNAUTHENTICATED: 'Sign in required',
+  FORBIDDEN: 'Access denied (403)',
+  UNAUTHENTICATED: 'Sign in required (401)',
 };
 
 export function formatApiError(err: unknown): {
@@ -53,6 +62,7 @@ export function formatApiError(err: unknown): {
   message: string;
   details: string[];
   code?: string;
+  status?: number;
 } {
   if (err instanceof ApiError) {
     const details = err.details?.map((d) => `${d.field}: ${d.message}`) ?? [];
@@ -60,6 +70,7 @@ export function formatApiError(err: unknown): {
     return {
       title,
       code: err.code,
+      status: err.status,
       message: `${err.message} (${err.code})`,
       details,
     };

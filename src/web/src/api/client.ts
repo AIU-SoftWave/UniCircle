@@ -2,8 +2,9 @@ import type {
   Activity,
   ActivityListParams,
   ApiErrorBody,
-  AttachmentItem,
+  AttachmentListResponse,
   AttachmentUploadUrlRequest,
+  ConfirmAttachmentResponse,
   CreateActivityRequest,
   CsrfResponse,
   CvUploadUrlRequest,
@@ -145,7 +146,7 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
 
 /**
  * Direct browser upload to Amazon S3 using a presigned POST policy (SRS §4.2, §5.1).
- * Never sends cookies or X-CSRF-TOKEN to S3.
+ * Never sends cookies or X-CSRF-TOKEN to S3. Form fields are appended first, file last.
  */
 export async function uploadToPresignedPost(
   uploadUrl: string,
@@ -280,23 +281,15 @@ export async function cancelRegistration(registrationId: string): Promise<void> 
 }
 
 // ============================================================================
-// S3 Presigned POST Attachments & CV API — TODO (#50): backend not merged yet
+// S3 Presigned POST Attachments & CV API (implemented in #50)
 // ============================================================================
 
-/**
- * TODO (#50): Wire to merged GET /api/activities/{activityId}/attachments once #50 lands.
- */
-export async function listActivityAttachments(
-  activityId: string,
-): Promise<PageResponse<AttachmentItem> | AttachmentItem[]> {
-  return apiRequest<PageResponse<AttachmentItem> | AttachmentItem[]>(
+export async function listActivityAttachments(activityId: string): Promise<AttachmentListResponse> {
+  return apiRequest<AttachmentListResponse>(
     `/api/activities/${encodeURIComponent(activityId)}/attachments`,
   );
 }
 
-/**
- * TODO (#50): Wire to merged POST /api/activities/{activityId}/attachments/upload-url once #50 lands.
- */
 export async function requestActivityAttachmentUploadUrl(
   activityId: string,
   req: AttachmentUploadUrlRequest,
@@ -307,22 +300,16 @@ export async function requestActivityAttachmentUploadUrl(
   );
 }
 
-/**
- * TODO (#50): Wire to merged POST /api/activities/{activityId}/attachments/{attachmentId}/confirm once #50 lands.
- */
 export async function confirmActivityAttachmentUpload(
   activityId: string,
   attachmentId: string,
-): Promise<AttachmentItem> {
-  return apiRequest<AttachmentItem>(
+): Promise<ConfirmAttachmentResponse> {
+  return apiRequest<ConfirmAttachmentResponse>(
     `/api/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(attachmentId)}/confirm`,
     { method: 'POST', body: {} },
   );
 }
 
-/**
- * TODO (#50): Wire to merged GET /api/activities/{activityId}/attachments/{attachmentId}/download-url once #50 lands.
- */
 export async function getActivityAttachmentDownloadUrl(
   activityId: string,
   attachmentId: string,
@@ -332,9 +319,6 @@ export async function getActivityAttachmentDownloadUrl(
   );
 }
 
-/**
- * TODO (#50): Wire to merged POST /api/users/me/cv/upload-url once #50 lands.
- */
 export async function requestCvUploadUrl(req: CvUploadUrlRequest): Promise<PresignedPostResponse> {
   return apiRequest<PresignedPostResponse>('/api/users/me/cv/upload-url', {
     method: 'POST',
@@ -342,19 +326,13 @@ export async function requestCvUploadUrl(req: CvUploadUrlRequest): Promise<Presi
   });
 }
 
-/**
- * TODO (#50): Wire to merged POST /api/users/me/cv/{attachmentId}/confirm once #50 lands.
- */
-export async function confirmCvUpload(attachmentId: string): Promise<AttachmentItem> {
-  return apiRequest<AttachmentItem>(
+export async function confirmCvUpload(attachmentId: string): Promise<ConfirmAttachmentResponse> {
+  return apiRequest<ConfirmAttachmentResponse>(
     `/api/users/me/cv/${encodeURIComponent(attachmentId)}/confirm`,
     { method: 'POST', body: {} },
   );
 }
 
-/**
- * TODO (#50): Wire to merged GET /api/users/me/cv/download-url once #50 lands.
- */
 export async function getMyCvDownloadUrl(): Promise<DownloadUrlResponse> {
   return apiRequest<DownloadUrlResponse>('/api/users/me/cv/download-url');
 }
