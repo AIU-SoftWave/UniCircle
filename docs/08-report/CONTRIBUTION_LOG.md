@@ -18,6 +18,7 @@
 | Yomna Elmenawy | `@yomnaElmenawy` | 4. Docker & Deployment | Authored the multi-stage API `Dockerfile`, `.dockerignore` and root `compose.yaml` (api + PostgreSQL 16, unpublished DB on internal network, named volume, healthchecks, restart policy, bounded logs) and verified the local stack end to end, including data persistence across restart | 2026-12-12 | #24 | `compose.yaml`, `src/api/Dockerfile` |
 | Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Created C4-Deployment HLD diagrams (`architecture-hld-core`, `architecture-hld-bonus`, refreshed `architecture-initial`) using offline PlantUML AWS icons, preserved & updated M2/M3 LLD (`architecture-detailed-m2`), added `docs/05-diagrams/README.md`, and updated `PROPOSAL.md` / `VPC_NETWORKING.md` references | 2026-12-13 | #4 | `docs/05-diagrams/` |
 | Omar Mokhtar | `@Omaral-Mukhtar` | 2. AWS Compute & Networking | Executed live Milestone B 2-EC2 containerized deployment (`unicircle-api-1` + private `unicircle-db-1` on `/mnt/db-data`), verified `/health`, `/health/ready`, synthetic activity CRUD, and EBS persistence across DB container restart (`Passed`), and recorded redacted evidence | 2026-12-16 | #26 / #79 | `docs/07-verification/M2_APP_EC2_DEPLOYMENT.md` |
+| Ahmed Saleh | `@AbooSalh` | 1. Solution Architect / Researcher | Compiled the redacted Milestone B checkpoint evidence package under `docs/07-verification/evidence/milestone-b/`, authored `docs/07-verification/M2_TECHNICAL_CHECKPOINT.md` (Learner Lab access-restrictions audit, `R1`–`R8`/`T1`–`T8` readiness, prioritized Milestone C risks), and updated the contribution and AI-assistance logs | 2026-12-16 | #27 | `docs/07-verification/M2_TECHNICAL_CHECKPOINT.md`, `docs/07-verification/evidence/milestone-b/` |
 
 ---
 
@@ -50,3 +51,31 @@
 | Date | Contributor | Lead Area | Contribution | Issue / evidence |
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | Muhammed Hany (`@muhammedhanii`) | Automation & Cost | Authored the EC2 bootstrap, EBS Compose configurations, application CI and session recovery runbook. | [#25](https://github.com/AIU-SoftWave/UniCircle/issues/25) · [Bootstrap](../../infra/scripts/ec2-bootstrap.sh) · [EC2 runbook](../../infra/README.md#6-bootstrap-the-ec2-application-stack-issue-25) |
+| 2026-12-16 | Ahmed Saleh (`@AbooSalh`) | Solution Architect / QA & Evidence | Compiled the redacted Milestone B checkpoint evidence package (local multi-container, vertical-slice API, VPC/EC2 networking, 2-EC2 deployment/EBS persistence, EBS/S3 storage), audited Learner Lab restrictions and Milestone C risks, and appended the contribution snapshot + AI declaration. | [#27](https://github.com/AIU-SoftWave/UniCircle/issues/27) · [Checkpoint](../07-verification/M2_TECHNICAL_CHECKPOINT.md) · [Evidence index](../07-verification/evidence/milestone-b/README.md) |
+
+## Contribution Snapshot (2026-12-16T19:25:29Z)
+
+- **Branch:** `AbooSalh/m2-qa-compile-milestone-b-checkpoint-evidence-re` | **Filter:** `--since "2026-12-05"`
+- **HEAD:** `1692e36`
+
+### Commits by Contributor
+
+| Contributor | Commits | Recent Commit Subjects (up to 3) |
+| --- | ---: | --- |
+| AbooSalh | 15 | docs(adr): add ADR-004 authentication and authorization;docs(adr): add ADR-003 infrastructure-as-code strategy fix(infra): harden storage scripts and teardown warning (#22) |
+| Muhammed Hany | 12 | fix(infra): secure bootstrap download and loopback probe (#25);docs(ops): record PR 42 review follow-up (#25) docs(infra): clarify EC2 prerequisites and stop-start verification (#25) |
+| Slim-Hady | 9 | docs(report): update Issue 22 AI-assistance verification note;docs(verification): record EC2 stop-start mount persistence evidence (#22) docs(report): declare AI assistance for Issue 22 storage work |
+| Sondous Adel | 8 | docs: align NFRs with canonical CSE363 requirements;docs: correct SRS ownership and metadata docs: update contribution log for SRS work |
+| Omar Mokhtar | 7 | docs(verification): resolve PR #79 review findings and AI_DECLARATION conflict markers;test(m2): record live 2-EC2 containerized deployment and EBS restart verification docs(diagrams): add C4-Deployment Core/Bonus HLDs and preserve M2/M3 LLD |
+| yomnaElmenawy | 7 | fix(docker): address PR #41 review (loopback bind, required DB vars, seed off);fix(docker): pass explicit API env vars instead of env_file feat(docker): add Dockerfile and compose stack with unpublished DB (#24) |
+
+### Merged Pull Requests (GitHub)
+
+| GitHub Handle | Merged PRs | Recent Merged PRs (up to 3) |
+| --- | ---: | --- |
+| @AbooSalh | 11 | #78 docs(adr): add ADR-004 authentication and authorization; #45 docs(adr): add ADR-003 infrastructure-as-code strategy (#35); #40 fix(api): target .NET 10 LTS per accepted ADR-000 |
+| @Omaral-Mukhtar | 5 | #79 test(m2): record live 2-EC2 containerized deployment and EBS restart …; #43 docs(diagrams): add C4-Deployment Core/Bonus HLDs and preserve M2/M3 LLD; #37 feat(infra): provision custom VPC and 2-EC2 topology with Milestone B… |
+| @Slim-Hady | 3 | #44 infra(storage): provision EBS data volume and private versioned S3 bucket (#22); #30 docs(adr): ADR-002 EBS vs S3 storage split & LabRole IAM matrix (#20); #12 docs(proposal): add EBS vs. S3 storage split & IAM LabInstanceProfile rationale (#4) |
+| @yomnaElmenawy | 3 | #41 feat(docker): Dockerfile + compose stack with unpublished DB (#24); #38 feat(api): vertical slice — activities API + health checks (#23); #11 docs(proposal): add Docker Compose deployment plan (#5) |
+| @muhammedhanii | 2 | #42 infra(ec2): add repeatable bootstrap and application CI (#25); #14 docs(cost): add preliminary AWS cost estimate and update Proposal §5 |
+| @Sondous-Adel | 1 | #34 docs: add UniCircle Software Requirements Specification |
