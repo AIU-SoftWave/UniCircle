@@ -1,0 +1,49 @@
+import { ApiError } from '../api/client';
+
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+export function toDateTimeLocalValue(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function formatCategory(category: string): string {
+  return category
+    .split('_')
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ''))
+    .join(' ');
+}
+
+export function formatRole(role: string): string {
+  if (!role) return '';
+  return role[0].toUpperCase() + role.slice(1);
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function formatApiError(err: unknown): { message: string; details: string[] } {
+  if (err instanceof ApiError) {
+    const details = err.details?.map((d) => `${d.field}: ${d.message}`) ?? [];
+    return {
+      message: `${err.message} (${err.code})`,
+      details,
+    };
+  }
+  if (err instanceof Error) {
+    return { message: err.message, details: [] };
+  }
+  return { message: 'An unexpected error occurred.', details: [] };
+}
