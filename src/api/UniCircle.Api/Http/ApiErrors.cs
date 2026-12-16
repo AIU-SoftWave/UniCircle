@@ -24,6 +24,9 @@ internal static class ApiErrors
         string code = "FORBIDDEN", string message = "You are not allowed to perform this action.") =>
         Error(StatusCodes.Status403Forbidden, code, message);
 
+    public static IResult Conflict(string code, string message) =>
+        Error(StatusCodes.Status409Conflict, code, message);
+
     public static IResult TooManyRequests(string code, string message) =>
         Error(StatusCodes.Status429TooManyRequests, code, message);
 

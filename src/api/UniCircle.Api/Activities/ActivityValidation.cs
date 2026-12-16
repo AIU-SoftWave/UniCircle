@@ -39,6 +39,42 @@ internal static class ActivityValidation
         return errors;
     }
 
+    public static List<FieldError> ValidateUpdate(UpdateActivityRequest? req)
+    {
+        var errors = new List<FieldError>();
+        if (req is null)
+        {
+            errors.Add(new FieldError("body", "A JSON request body is required."));
+            return errors;
+        }
+
+        if (req.Title is null && req.StartsAt is null && req.EndsAt is null
+            && req.Venue is null && req.SeatCapacity is null && req.Status is null)
+        {
+            errors.Add(new FieldError("body", "At least one updatable field is required."));
+            return errors;
+        }
+
+        if (req.Title is not null)
+            CheckText(errors, "title", req.Title, MaxTitleLength);
+        if (req.Venue is not null)
+            CheckText(errors, "venue", req.Venue, MaxVenueLength);
+
+        if (req.StartsAt is not null && req.EndsAt is not null && req.EndsAt <= req.StartsAt)
+            errors.Add(new FieldError("ends_at", "Must be after starts_at."));
+
+        if (req.SeatCapacity is <= 0 or > MaxSeatCapacity)
+            errors.Add(new FieldError("seat_capacity", $"Must be between 1 and {MaxSeatCapacity}."));
+
+        if (req.Status is not null
+            && req.Status is not (ActivityStatuses.Published or ActivityStatuses.Archived))
+        {
+            errors.Add(new FieldError("status", "Must be 'published' or 'archived'."));
+        }
+
+        return errors;
+    }
+
     public static List<FieldError> ValidateList(DateTimeOffset? from, DateTimeOffset? to, int? limit, int? offset)
     {
         var errors = new List<FieldError>();

@@ -32,6 +32,7 @@ public class AuthEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [InlineData("GET", "/api/activities")]
     [InlineData("GET", "/api/activities/00000000-0000-4000-8000-000000000099")]
     [InlineData("POST", "/api/activities")]
+    [InlineData("PATCH", "/api/activities/00000000-0000-4000-8000-000000000099")]
     public async Task Unauthenticated_requests_get_401_envelope(string method, string path)
     {
         var response = await factory.ClientAs(null).SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
@@ -66,6 +67,16 @@ public class AuthEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("FORBIDDEN", await ErrorCode(response));
     }
 
+    [Fact]
+    public async Task Student_cannot_update_activity()
+    {
+        var response = await factory.ClientAs(Roles.Student)
+            .PatchAsJsonAsync("/api/activities/00000000-0000-4000-8000-000000000099", new { title = "Blocked" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("FORBIDDEN", await ErrorCode(response));
+    }
+
     [Theory]
     [InlineData(Roles.Organizer)]
     [InlineData(Roles.Admin)]
@@ -77,6 +88,12 @@ public class AuthEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("CSRF_TOKEN_INVALID", await ErrorCode(response));
+
+        var patchResponse = await factory.ClientAs(role)
+            .PatchAsJsonAsync("/api/activities/00000000-0000-4000-8000-000000000099", new { title = "No CSRF" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, patchResponse.StatusCode);
+        Assert.Equal("CSRF_TOKEN_INVALID", await ErrorCode(patchResponse));
     }
 
     [Fact]
