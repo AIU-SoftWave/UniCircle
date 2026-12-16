@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using UniCircle.Api.Attachments;
 using UniCircle.Api.Auth;
 using UniCircle.Api.Database;
+using UniCircle.Api.Rosters;
 using UniCircle.Api.Storage;
 
 namespace UniCircle.Api.Tests;
@@ -31,6 +32,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     internal FakeObjectStorage ObjectStorage { get; } = new();
 
     internal InMemoryAttachmentStore AttachmentStore { get; } = new();
+
+    internal InMemoryRosterStore RosterStore { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -51,6 +54,8 @@ public class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IObjectStorage>(ObjectStorage);
             services.RemoveAll<IAttachmentStore>();
             services.AddSingleton<IAttachmentStore>(AttachmentStore);
+            services.RemoveAll<IRosterStore>();
+            services.AddSingleton<IRosterStore>(RosterStore);
 
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
                 TestAuthHandler.SchemeName, _ => { });
