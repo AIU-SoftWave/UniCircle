@@ -24,7 +24,9 @@ export function ActivitiesPage() {
   const [applied, setApplied] = useState({ familyId: '', fromDate: '', toDate: '' });
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
+  const [error, setError] = useState<{ title?: string; message: string; details: string[] } | null>(
+    null,
+  );
 
   const familyMap = useMemo(() => {
     const map = new Map<string, StudentFamily>();
@@ -50,8 +52,12 @@ export function ActivitiesPage() {
     setLoading(true);
     setError(null);
     try {
-      const fromIso = applied.fromDate ? new Date(`${applied.fromDate}T00:00:00Z`).toISOString() : undefined;
-      const toIso = applied.toDate ? new Date(`${applied.toDate}T23:59:59Z`).toISOString() : undefined;
+      const fromIso = applied.fromDate
+        ? new Date(`${applied.fromDate}T00:00:00Z`).toISOString()
+        : undefined;
+      const toIso = applied.toDate
+        ? new Date(`${applied.toDate}T23:59:59Z`).toISOString()
+        : undefined;
       const page = await listActivities({
         family_id: applied.familyId || undefined,
         from: fromIso,
@@ -93,7 +99,7 @@ export function ActivitiesPage() {
   return (
     <div className="stack-lg">
       <PageHeader
-        title="Published Activities"
+        title="Activities"
         subtitle="Browse upcoming campus activities and filter by student family or schedule."
         actions={
           isOrganizerOrAdmin ? (
@@ -137,13 +143,20 @@ export function ActivitiesPage() {
         </div>
       </form>
 
-      {error && <StatusAlert kind="error" message={error.message} details={error.details} />}
+      {error && (
+        <StatusAlert
+          kind="error"
+          title={error.title}
+          message={error.message}
+          details={error.details}
+        />
+      )}
 
       {loading ? (
         <p className="muted">Loading activities…</p>
       ) : activities.length === 0 ? (
         <div className="card empty-state">
-          <p>No published activities match the selected filters.</p>
+          <p>No activities match the selected filters.</p>
           {isOrganizerOrAdmin && (
             <Link to="/organizer/new" className="btn btn-primary">
               Post the first activity
@@ -155,12 +168,22 @@ export function ActivitiesPage() {
           <div className="activity-grid">
             {activities.map((activity) => {
               const family = familyMap.get(activity.student_family_id);
+              const canManage =
+                user?.role === 'admin' ||
+                (user?.role === 'organizer' && family?.organizer_id === user.id);
               return (
                 <article key={activity.id} className="card activity-card">
                   <div className="card-meta">
                     <span className="badge badge-neutral">
                       {family ? family.name : 'Student Family'}
                     </span>
+                    {activity.status !== 'published' && (
+                      <span
+                        className={`badge ${activity.status === 'archived' ? 'badge-danger' : 'badge-neutral'}`}
+                      >
+                        {activity.status}
+                      </span>
+                    )}
                     {family && (
                       <span className="muted small">{formatCategory(family.category)}</span>
                     )}
@@ -188,13 +211,14 @@ export function ActivitiesPage() {
                   <CapacityMeter
                     registered={activity.registered_count}
                     capacity={activity.seat_capacity}
+                    remainingSeats={activity.remaining_seats}
                   />
 
                   <div className="card-footer">
                     <Link to={`/activities/${activity.id}`} className="btn btn-secondary btn-sm">
                       View details
                     </Link>
-                    {isOrganizerOrAdmin && (
+                    {canManage && (
                       <Link
                         to={`/organizer/activities/${activity.id}`}
                         className="btn btn-ghost btn-sm"

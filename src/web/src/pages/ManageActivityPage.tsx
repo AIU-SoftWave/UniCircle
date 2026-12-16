@@ -6,6 +6,7 @@ import {
   getActivityAttachmentDownloadUrl,
   isEndpointUnavailable,
   listActivityAttachments,
+  listStudentFamilies,
   requestActivityAttachmentUploadUrl,
   updateActivity,
   uploadToPresignedPost,
@@ -15,7 +16,9 @@ import type {
   ActivityAttachmentKind,
   AttachmentItem,
   RosterExportResponse,
+  StudentFamily,
 } from '../api/types';
+import { useAuth } from '../auth/useAuth';
 import { CapacityMeter, PageHeader, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
 import {
@@ -30,16 +33,18 @@ const MAX_RULEBOOK_BYTES = 10 * 1024 * 1024; // 10 MB per SRS §4.2
 
 /**
  * Organizer Manage Activity page covering:
- * - Edit & Archive (TODO #48: PATCH /api/activities/{activityId})
+ * - Edit & Archive (#48: PATCH /api/activities/{activityId})
  * - Poster & Rulebook presigned-POST upload + confirm (TODO #50)
  * - Attendee CSV Roster export (TODO #51: POST /api/activities/{activityId}/roster-exports)
  */
 export function ManageActivityPage({ activityId }: { activityId: string }) {
+  const { user } = useAuth();
   const [activity, setActivity] = useState<Activity | null>(null);
+  const [family, setFamily] = useState<StudentFamily | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Edit form state (#48)
+  // Edit form state (wired to #48 PATCH /api/activities/{id})
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
@@ -47,12 +52,13 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
   const [seatCapacity, setSeatCapacity] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   const [editNotice, setEditNotice] = useState<{
-    kind: 'success' | 'error' | 'todo';
+    kind: 'success' | 'error';
+    title?: string;
     message: string;
     details?: string[];
   } | null>(null);
 
-  // Attachment upload state (#50)
+  // Attachment upload state (TODO #50)
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [attachmentsTodo, setAttachmentsTodo] = useState(false);
   const [uploadKind, setUploadKind] = useState<ActivityAttachmentKind>('poster');
@@ -63,7 +69,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     message: string;
   } | null>(null);
 
-  // Roster export state (#51)
+  // Roster export state (TODO #51)
   const [rosterBusy, setRosterBusy] = useState(false);
   const [rosterResult, setRosterResult] = useState<RosterExportResponse | null>(null);
   const [rosterNotice, setRosterNotice] = useState<{
@@ -75,8 +81,12 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     setLoading(true);
     setLoadError(null);
     try {
-      const act = await getActivity(activityId);
+      const [act, famPage] = await Promise.all([
+        getActivity(activityId),
+        listStudentFamilies(100, 0).catch(() => null),
+      ]);
       setActivity(act);
+      setFamily(famPage?.items.find((f) => f.id === act.student_family_id) ?? null);
       setTitle(act.title);
       setStartsAt(toDateTimeLocalValue(act.starts_at));
       setEndsAt(toDateTimeLocalValue(act.ends_at));
@@ -119,17 +129,15 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
         seat_capacity: Number.parseInt(seatCapacity, 10),
       });
       setActivity(updated);
-      setEditNotice({ kind: 'success', message: 'Activity updated.' });
+      setEditNotice({ kind: 'success', title: 'Saved', message: 'Activity updated.' });
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setEditNotice({
-          kind: 'todo',
-          message: 'TODO (#48): PATCH /api/activities/{activityId} is not merged on the backend yet.',
-        });
-      } else {
-        const formatted = formatApiError(err);
-        setEditNotice({ kind: 'error', message: formatted.message, details: formatted.details });
-      }
+      const formatted = formatApiError(err);
+      setEditNotice({
+        kind: 'error',
+        title: formatted.title,
+        message: formatted.message,
+        details: formatted.details,
+      });
     } finally {
       setEditBusy(false);
     }
@@ -141,17 +149,19 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     try {
       const updated = await updateActivity(activityId, { status: 'archived' });
       setActivity(updated);
-      setEditNotice({ kind: 'success', message: 'Activity archived.' });
+      setEditNotice({
+        kind: 'success',
+        title: 'Activity archived',
+        message: 'This activity is now archived and hidden from student discovery.',
+      });
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setEditNotice({
-          kind: 'todo',
-          message: 'TODO (#48): PATCH /api/activities/{activityId} (archive) is not merged on the backend yet.',
-        });
-      } else {
-        const formatted = formatApiError(err);
-        setEditNotice({ kind: 'error', message: formatted.message, details: formatted.details });
-      }
+      const formatted = formatApiError(err);
+      setEditNotice({
+        kind: 'error',
+        title: formatted.title,
+        message: formatted.message,
+        details: formatted.details,
+      });
     } finally {
       setEditBusy(false);
     }
@@ -264,6 +274,9 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
   }
   if (!activity) return null;
 
+  const isForeignOrganizer =
+    user?.role === 'organizer' && family !== null && family.organizer_id !== user.id;
+
   return (
     <div className="stack-lg">
       <Link to="/organizer" className="back-link">
@@ -272,7 +285,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
 
       <PageHeader
         title={`Manage: ${activity.title}`}
-        subtitle={`Status: ${activity.status} · ID: ${activity.id}`}
+        subtitle={`${family ? `${family.name} · ` : ''}Status: ${activity.status} · ID: ${activity.id}`}
         actions={
           <Link to={`/activities/${activity.id}`} className="btn btn-secondary">
             Public View
@@ -280,21 +293,36 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
         }
       />
 
+      {isForeignOrganizer && (
+        <StatusAlert
+          kind="info"
+          title="Different family organizer"
+          message="This activity belongs to a student family led by another organizer. Attempting to save or archive will be rejected by the API with NOT_FAMILY_ORGANIZER (403)."
+        />
+      )}
+
       <section className="card stack">
         <h2>Capacity Snapshot</h2>
-        <CapacityMeter registered={activity.registered_count} capacity={activity.seat_capacity} />
+        <CapacityMeter
+          registered={activity.registered_count}
+          capacity={activity.seat_capacity}
+          remainingSeats={activity.remaining_seats}
+        />
       </section>
 
       <section className="card stack">
         <h2>Edit or Archive Activity</h2>
-        <StatusAlert
-          kind="todo"
-          title="Phase 2 backend integration (#48)"
-          message="Wired to PATCH /api/activities/{activityId}; saving or archiving will activate once #48 merges."
-        />
+        {activity.status === 'archived' && (
+          <StatusAlert
+            kind="info"
+            title="Archived activity"
+            message="Archived activities are hidden from students and cannot be re-published (ACTIVITY_ARCHIVED)."
+          />
+        )}
         {editNotice && (
           <StatusAlert
             kind={editNotice.kind}
+            title={editNotice.title}
             message={editNotice.message}
             details={editNotice.details}
           />
@@ -338,6 +366,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
                 type="number"
                 required
                 min={1}
+                max={10000}
                 value={seatCapacity}
                 onChange={(e) => setSeatCapacity(e.target.value)}
               />
@@ -354,7 +383,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
               disabled={editBusy || activity.status === 'archived'}
               onClick={handleArchive}
             >
-              Archive Activity
+              {activity.status === 'archived' ? 'Archived' : 'Archive Activity'}
             </button>
           </div>
         </form>

@@ -1,69 +1,89 @@
 import { useCallback, useEffect, useState } from 'react';
-import { cancelRegistration, isEndpointUnavailable, listMyRegistrations } from '../api/client';
+import { cancelRegistration, listMyRegistrations, registerForActivity } from '../api/client';
 import type { StudentRegistrationItem } from '../api/types';
 import { PageHeader, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
 import { formatApiError, formatDateTime } from '../utils/format';
 
+const PAGE_SIZE = 20;
+
 /**
- * Student "My Registrations" view (SRS §5: GET /api/users/me/registrations,
- * DELETE /api/registrations/{registrationId}).
- * TODO (#49): Wire end-to-end verification once #49 merges into main.
+ * Student "My Registrations" view (SRS §5, #49: GET /api/users/me/registrations,
+ * DELETE /api/registrations/{registrationId}, POST /api/activities/{activityId}/registrations).
  */
 export function MyRegistrationsPage() {
   const [items, setItems] = useState<StudentRegistrationItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [todoNotice, setTodoNotice] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [error, setError] = useState<{ title?: string; message: string; details: string[] } | null>(
+    null,
+  );
+  const [actionNotice, setActionNotice] = useState<{ title?: string; message: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await listMyRegistrations();
-      setItems(Array.isArray(res) ? res : res.items);
-      setTodoNotice(false);
+      const page = await listMyRegistrations(PAGE_SIZE, offset);
+      setItems(page.items);
+      setTotal(page.total);
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setTodoNotice(true);
-      } else {
-        setError(formatApiError(err).message);
-      }
+      setError(formatApiError(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [offset]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function handleCancel(registrationId: string) {
-    setCancellingId(registrationId);
+    setBusyId(registrationId);
     setError(null);
     setActionNotice(null);
     try {
       await cancelRegistration(registrationId);
-      setActionNotice('Registration cancelled.');
+      setActionNotice({
+        title: 'Registration cancelled',
+        message: 'Your seat has been released.',
+      });
       await load();
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setTodoNotice(true);
-      } else {
-        setError(formatApiError(err).message);
-      }
+      setError(formatApiError(err));
     } finally {
-      setCancellingId(null);
+      setBusyId(null);
     }
   }
+
+  async function handleReRegister(item: StudentRegistrationItem) {
+    setBusyId(item.registration_id);
+    setError(null);
+    setActionNotice(null);
+    try {
+      const { reactivated } = await registerForActivity(item.activity.id);
+      setActionNotice({
+        title: reactivated ? 'Registration reactivated' : 'Registered',
+        message: `You are registered again for ${item.activity.title}.`,
+      });
+      await load();
+    } catch (err) {
+      setError(formatApiError(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const hasPrev = offset > 0;
+  const hasNext = offset + PAGE_SIZE < total;
 
   return (
     <div className="stack-lg">
       <PageHeader
         title="My Registrations"
-        subtitle="Track your registered activities and cancel seats if your schedule changes."
+        subtitle="Track your registered activities, cancel seats, or re-register while capacity remains."
         actions={
           <Link to="/activities" className="btn btn-secondary">
             Browse Activities
@@ -71,66 +91,111 @@ export function MyRegistrationsPage() {
         }
       />
 
-      {todoNotice && (
+      {actionNotice && (
+        <StatusAlert kind="success" title={actionNotice.title} message={actionNotice.message} />
+      )}
+      {error && (
         <StatusAlert
-          kind="todo"
-          title="Pending backend (#49)"
-          message="This page is wired against SRS §5 (GET /api/users/me/registrations and DELETE /api/registrations/{registrationId}) and will activate once #49 merges."
+          kind="error"
+          title={error.title}
+          message={error.message}
+          details={error.details}
         />
       )}
 
-      {actionNotice && <StatusAlert kind="success" message={actionNotice} />}
-      {error && <StatusAlert kind="error" message={error} />}
-
       {loading ? (
         <p className="muted">Loading registrations…</p>
-      ) : !todoNotice && items.length === 0 ? (
+      ) : items.length === 0 ? (
         <div className="card empty-state">
           <p>You have not registered for any activities yet.</p>
           <Link to="/activities" className="btn btn-primary">
             Explore Published Activities
           </Link>
         </div>
-      ) : !todoNotice ? (
-        <ul className="card item-list">
-          {items.map((item) => (
-            <li key={item.registration_id} className="item-row">
-              <div className="stack-xs">
-                <div className="card-meta">
-                  <Link to={`/activities/${item.activity_id}`} className="item-title">
-                    {item.activity?.title ?? `Activity ${item.activity_id}`}
-                  </Link>
-                  <span
-                    className={`badge ${item.status === 'registered' ? 'badge-ok' : 'badge-neutral'}`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-                <div className="muted small">
-                  {item.activity?.starts_at ? formatDateTime(item.activity.starts_at) : ''}
-                  {item.activity?.venue ? ` · ${item.activity.venue}` : ''}
-                </div>
-              </div>
+      ) : (
+        <>
+          <ul className="card item-list">
+            {items.map((item) => {
+              const isBusy = busyId === item.registration_id;
+              return (
+                <li key={item.registration_id} className="item-row">
+                  <div className="stack-xs">
+                    <div className="card-meta">
+                      <Link to={`/activities/${item.activity.id}`} className="item-title">
+                        {item.activity.title}
+                      </Link>
+                      <span
+                        className={`badge ${item.status === 'registered' ? 'badge-ok' : 'badge-neutral'}`}
+                      >
+                        {item.status}
+                      </span>
+                      {item.activity.status !== 'published' && (
+                        <span className="badge badge-danger">{item.activity.status}</span>
+                      )}
+                    </div>
+                    <div className="muted small">
+                      {formatDateTime(item.activity.starts_at)} · {item.activity.venue}
+                    </div>
+                    <div className="muted small">
+                      Registered {formatDateTime(item.registered_at)}
+                      {item.cancelled_at ? ` · Cancelled ${formatDateTime(item.cancelled_at)}` : ''}
+                    </div>
+                  </div>
 
-              <div className="button-row">
-                <Link to={`/activities/${item.activity_id}`} className="btn btn-secondary btn-sm">
-                  Details
-                </Link>
-                {item.status === 'registered' && (
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    disabled={cancellingId === item.registration_id}
-                    onClick={() => handleCancel(item.registration_id)}
-                  >
-                    {cancellingId === item.registration_id ? 'Cancelling…' : 'Cancel'}
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+                  <div className="button-row">
+                    <Link to={`/activities/${item.activity.id}`} className="btn btn-secondary btn-sm">
+                      Details
+                    </Link>
+                    {item.status === 'registered' ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={isBusy}
+                        onClick={() => handleCancel(item.registration_id)}
+                      >
+                        {isBusy ? 'Cancelling…' : 'Cancel'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={isBusy || item.activity.status !== 'published'}
+                        onClick={() => handleReRegister(item)}
+                      >
+                        {isBusy ? 'Working…' : 'Re-register'}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="pagination">
+            <span className="muted small">
+              Showing {offset + 1}–{Math.min(offset + items.length, total)} of {total}
+            </span>
+            <div className="pagination-buttons">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={!hasPrev}
+                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={!hasNext}
+                onClick={() => setOffset(offset + PAGE_SIZE)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

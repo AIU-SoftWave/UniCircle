@@ -23,8 +23,16 @@ export function StatusAlert({ kind, title, message, details }: StatusAlertProps)
   );
 }
 
-export function CapacityMeter({ registered, capacity }: { registered: number; capacity: number }) {
-  const remaining = Math.max(0, capacity - registered);
+export function CapacityMeter({
+  registered,
+  capacity,
+  remainingSeats,
+}: {
+  registered: number;
+  capacity: number;
+  remainingSeats?: number;
+}) {
+  const remaining = remainingSeats ?? Math.max(0, capacity - registered);
   const pct = capacity > 0 ? Math.min(100, Math.round((registered / capacity) * 100)) : 100;
   const full = remaining === 0;
 

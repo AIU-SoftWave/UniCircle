@@ -14,6 +14,7 @@ import type {
   PageResponse,
   PresignedPostResponse,
   RegistrationResponse,
+  RegistrationResult,
   RosterExportResponse,
   StudentFamily,
   StudentRegistrationItem,
@@ -89,7 +90,10 @@ interface RequestOptions {
   retriedCsrf?: boolean;
 }
 
-async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function apiRequestWithStatus<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ status: number; data: T }> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -122,16 +126,21 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
       !options.retriedCsrf
     ) {
       await fetchCsrfToken();
-      return apiRequest<T>(path, { ...options, retriedCsrf: true });
+      return apiRequestWithStatus<T>(path, { ...options, retriedCsrf: true });
     }
     throw err;
   }
 
   if (res.status === 204) {
-    return undefined as T;
+    return { status: 204, data: undefined as T };
   }
 
-  return (await res.json()) as T;
+  return { status: res.status, data: (await res.json()) as T };
+}
+
+async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { data } = await apiRequestWithStatus<T>(path, options);
+  return data;
 }
 
 /**
@@ -198,7 +207,7 @@ export async function refreshCsrfToken(): Promise<string> {
 }
 
 // ============================================================================
-// Student Families & Activities API (GET + POST implemented in #23 / #47)
+// Student Families & Activities API (implemented in #23, #47, #48)
 // ============================================================================
 
 export async function listStudentFamilies(limit = 100, offset = 0): Promise<PageResponse<StudentFamily>> {
@@ -228,13 +237,6 @@ export async function createActivity(req: CreateActivityRequest): Promise<Activi
   });
 }
 
-// ============================================================================
-// Organizer Edit & Archive API — TODO (#48): backend endpoint not merged yet
-// ============================================================================
-
-/**
- * TODO (#48): Wire to merged PATCH /api/activities/{activityId} once #48 lands.
- */
 export async function updateActivity(activityId: string, req: UpdateActivityRequest): Promise<Activity> {
   return apiRequest<Activity>(`/api/activities/${encodeURIComponent(activityId)}`, {
     method: 'PATCH',
@@ -243,31 +245,34 @@ export async function updateActivity(activityId: string, req: UpdateActivityRequ
 }
 
 // ============================================================================
-// Student Registration API — TODO (#49): backend endpoints not merged yet
+// Student Registration API (implemented in #49)
 // ============================================================================
 
 /**
- * TODO (#49): Wire to merged POST /api/activities/{activityId}/registrations once #49 lands.
+ * Registers the authenticated student (201 Created) or reactivates a previously
+ * cancelled registration (200 OK). Rejects with 409 DUPLICATE_REGISTRATION or ACTIVITY_FULL.
  */
-export async function registerForActivity(activityId: string): Promise<RegistrationResponse> {
-  return apiRequest<RegistrationResponse>(
+export async function registerForActivity(activityId: string): Promise<RegistrationResult> {
+  const { status, data } = await apiRequestWithStatus<RegistrationResponse>(
     `/api/activities/${encodeURIComponent(activityId)}/registrations`,
     { method: 'POST', body: {} },
   );
+  return {
+    registration: data,
+    reactivated: status === 200,
+  };
 }
 
-/**
- * TODO (#49): Wire to merged GET /api/users/me/registrations once #49 lands.
- */
-export async function listMyRegistrations(): Promise<PageResponse<StudentRegistrationItem> | StudentRegistrationItem[]> {
-  return apiRequest<PageResponse<StudentRegistrationItem> | StudentRegistrationItem[]>(
-    '/api/users/me/registrations',
+export async function listMyRegistrations(
+  limit = 20,
+  offset = 0,
+): Promise<PageResponse<StudentRegistrationItem>> {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return apiRequest<PageResponse<StudentRegistrationItem>>(
+    `/api/users/me/registrations?${qs.toString()}`,
   );
 }
 
-/**
- * TODO (#49): Wire to merged DELETE /api/registrations/{registrationId} once #49 lands.
- */
 export async function cancelRegistration(registrationId: string): Promise<void> {
   await apiRequest<void>(`/api/registrations/${encodeURIComponent(registrationId)}`, {
     method: 'DELETE',

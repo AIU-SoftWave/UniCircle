@@ -34,10 +34,32 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function formatApiError(err: unknown): { message: string; details: string[] } {
+const ERROR_CODE_TITLES: Record<string, string> = {
+  ACTIVITY_FULL: 'Activity is full',
+  DUPLICATE_REGISTRATION: 'Already registered',
+  CAPACITY_BELOW_REGISTRATIONS: 'Capacity too low',
+  ACTIVITY_ARCHIVED: 'Activity is archived',
+  NOT_FAMILY_ORGANIZER: 'Not the family organizer',
+  ACCOUNT_LOCKED: 'Account temporarily locked',
+  RATE_LIMITED: 'Too many requests',
+  INVALID_CREDENTIALS: 'Invalid email or password',
+  VALIDATION_ERROR: 'Please check the form',
+  FORBIDDEN: 'Access denied',
+  UNAUTHENTICATED: 'Sign in required',
+};
+
+export function formatApiError(err: unknown): {
+  title?: string;
+  message: string;
+  details: string[];
+  code?: string;
+} {
   if (err instanceof ApiError) {
     const details = err.details?.map((d) => `${d.field}: ${d.message}`) ?? [];
+    const title = ERROR_CODE_TITLES[err.code];
     return {
+      title,
+      code: err.code,
       message: `${err.message} (${err.code})`,
       details,
     };

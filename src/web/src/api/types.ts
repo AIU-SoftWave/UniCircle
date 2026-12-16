@@ -57,6 +57,7 @@ export type FamilyCategory =
 
 export interface StudentFamily {
   id: string;
+  organizer_id: string;
   name: string;
   category: FamilyCategory | string;
 }
@@ -72,6 +73,7 @@ export interface Activity {
   venue: string;
   seat_capacity: number;
   registered_count: number;
+  remaining_seats: number;
   status: ActivityStatus;
 }
 
@@ -92,17 +94,15 @@ export interface CreateActivityRequest {
   seat_capacity: number;
 }
 
-// TODO (#48): confirm exact PATCH fields once #48 merges.
 export interface UpdateActivityRequest {
   title?: string;
   starts_at?: string;
   ends_at?: string;
   venue?: string;
   seat_capacity?: number;
-  status?: ActivityStatus;
+  status?: 'published' | 'archived';
 }
 
-// TODO (#49): confirm exact registration payloads once #49 merges.
 export type RegistrationStatus = 'registered' | 'cancelled';
 
 export interface RegistrationResponse {
@@ -111,21 +111,28 @@ export interface RegistrationResponse {
   status: RegistrationStatus;
 }
 
+export interface RegistrationResult {
+  registration: RegistrationResponse;
+  reactivated: boolean;
+}
+
+export interface RegistrationActivitySummary {
+  id: string;
+  student_family_id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  venue: string;
+  seat_capacity: number;
+  status: ActivityStatus;
+}
+
 export interface StudentRegistrationItem {
   registration_id: string;
-  activity_id: string;
   status: RegistrationStatus;
-  registered_at?: string;
+  registered_at: string;
   cancelled_at?: string | null;
-  activity?: {
-    id: string;
-    title: string;
-    starts_at: string;
-    ends_at: string;
-    venue: string;
-    student_family_id?: string;
-    status?: ActivityStatus;
-  };
+  activity: RegistrationActivitySummary;
 }
 
 // TODO (#50): confirm exact S3 attachment / CV payloads once #50 merges.

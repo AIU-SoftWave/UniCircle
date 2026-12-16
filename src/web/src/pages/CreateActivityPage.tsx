@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createActivity, listStudentFamilies } from '../api/client';
 import type { StudentFamily } from '../api/types';
+import { useAuth } from '../auth/useAuth';
 import { PageHeader, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
 import { useRouter } from '../useRouter';
 import { formatApiError, formatCategory } from '../utils/format';
 
 export function CreateActivityPage() {
+  const { user } = useAuth();
   const { navigate } = useRouter();
   const [families, setFamilies] = useState<StudentFamily[]>([]);
   const [studentFamilyId, setStudentFamilyId] = useState('');
@@ -17,7 +19,9 @@ export function CreateActivityPage() {
   const [seatCapacity, setSeatCapacity] = useState('50');
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
+  const [error, setError] = useState<{ title?: string; message: string; details: string[] } | null>(
+    null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -26,7 +30,8 @@ export function CreateActivityPage() {
         if (!active) return;
         setFamilies(page.items);
         if (page.items.length > 0) {
-          setStudentFamilyId((prev) => prev || page.items[0].id);
+          const owned = page.items.find((f) => f.organizer_id === user?.id);
+          setStudentFamilyId((prev) => prev || (owned ?? page.items[0]).id);
         }
       })
       .catch((err) => {
@@ -35,7 +40,7 @@ export function CreateActivityPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -69,7 +74,14 @@ export function CreateActivityPage() {
         subtitle="Publish a new activity under a student family you manage (admins may post to any family)."
       />
 
-      {error && <StatusAlert kind="error" message={error.message} details={error.details} />}
+      {error && (
+        <StatusAlert
+          kind="error"
+          title={error.title}
+          message={error.message}
+          details={error.details}
+        />
+      )}
 
       <form onSubmit={handleSubmit} className="card stack">
         <label className="field">
@@ -79,11 +91,15 @@ export function CreateActivityPage() {
             value={studentFamilyId}
             onChange={(e) => setStudentFamilyId(e.target.value)}
           >
-            {families.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({formatCategory(f.category)})
-              </option>
-            ))}
+            {families.map((f) => {
+              const isOwned = user?.role === 'organizer' && f.organizer_id === user.id;
+              return (
+                <option key={f.id} value={f.id}>
+                  {f.name} ({formatCategory(f.category)})
+                  {isOwned ? ' — Your family' : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
 

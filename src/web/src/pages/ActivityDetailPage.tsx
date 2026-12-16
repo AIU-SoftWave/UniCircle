@@ -5,6 +5,7 @@ import {
   getActivityAttachmentDownloadUrl,
   isEndpointUnavailable,
   listActivityAttachments,
+  listMyRegistrations,
   listStudentFamilies,
   registerForActivity,
 } from '../api/client';
@@ -19,19 +20,26 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [family, setFamily] = useState<StudentFamily | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
-
-  // Student registration state (TODO #49 backend)
-  const [registration, setRegistration] = useState<RegistrationResponse | null>(null);
-  const [regBusy, setRegBusy] = useState(false);
-  const [regNotice, setRegNotice] = useState<{ kind: 'success' | 'error' | 'todo'; message: string } | null>(
+  const [error, setError] = useState<{ title?: string; message: string; details: string[] } | null>(
     null,
   );
+
+  // Student registration state (wired to #49 endpoints)
+  const [registration, setRegistration] = useState<RegistrationResponse | null>(null);
+  const [regBusy, setRegBusy] = useState(false);
+  const [regNotice, setRegNotice] = useState<{
+    kind: 'success' | 'error';
+    title?: string;
+    message: string;
+  } | null>(null);
 
   // Confirmed attachments state (TODO #50 backend)
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [attachmentsTodo, setAttachmentsTodo] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+
+  const isStudent = user?.role === 'student';
+  const isOrganizerOrAdmin = user?.role === 'organizer' || user?.role === 'admin';
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -50,6 +58,25 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
     }
   }, [activityId]);
 
+  const loadStudentRegistration = useCallback(async () => {
+    if (!isStudent) return;
+    try {
+      const page = await listMyRegistrations(100, 0);
+      const match = page.items.find((item) => item.activity.id === activityId);
+      if (match) {
+        setRegistration({
+          registration_id: match.registration_id,
+          activity_id: match.activity.id,
+          status: match.status,
+        });
+      } else {
+        setRegistration(null);
+      }
+    } catch {
+      // Non-fatal: student can still invoke register directly.
+    }
+  }, [activityId, isStudent]);
+
   const loadAttachments = useCallback(async () => {
     setAttachmentError(null);
     try {
@@ -67,29 +94,33 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
 
   useEffect(() => {
     void loadDetail();
+    void loadStudentRegistration();
     void loadAttachments();
-  }, [loadDetail, loadAttachments]);
+  }, [loadDetail, loadStudentRegistration, loadAttachments]);
 
   async function handleRegister() {
     setRegBusy(true);
     setRegNotice(null);
     try {
-      const res = await registerForActivity(activityId);
-      setRegistration(res);
+      const { registration: reg, reactivated } = await registerForActivity(activityId);
+      setRegistration(reg);
       setRegNotice({
         kind: 'success',
-        message: `Registered for this activity (ID: ${res.registration_id}).`,
+        title: reactivated ? 'Registration reactivated' : 'Registered',
+        message: reactivated
+          ? `Your previous registration was reactivated (ID: ${reg.registration_id}).`
+          : `You are registered for this activity (ID: ${reg.registration_id}).`,
       });
       await loadDetail();
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setRegNotice({
-          kind: 'todo',
-          message:
-            'TODO (#49): POST /api/activities/{activityId}/registrations is not merged on the backend yet.',
-        });
-      } else {
-        setRegNotice({ kind: 'error', message: formatApiError(err).message });
+      const formatted = formatApiError(err);
+      setRegNotice({
+        kind: 'error',
+        title: formatted.title,
+        message: formatted.message,
+      });
+      if (formatted.code === 'DUPLICATE_REGISTRATION' || formatted.code === 'ACTIVITY_FULL') {
+        await Promise.all([loadDetail(), loadStudentRegistration()]);
       }
     } finally {
       setRegBusy(false);
@@ -102,19 +133,16 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
     setRegNotice(null);
     try {
       await cancelRegistration(registration.registration_id);
-      setRegistration(null);
-      setRegNotice({ kind: 'success', message: 'Registration cancelled.' });
+      setRegistration({ ...registration, status: 'cancelled' });
+      setRegNotice({
+        kind: 'success',
+        title: 'Registration cancelled',
+        message: 'Your seat has been released. You can re-register later while seats remain.',
+      });
       await loadDetail();
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setRegNotice({
-          kind: 'todo',
-          message:
-            'TODO (#49): DELETE /api/registrations/{registrationId} is not merged on the backend yet.',
-        });
-      } else {
-        setRegNotice({ kind: 'error', message: formatApiError(err).message });
-      }
+      const formatted = formatApiError(err);
+      setRegNotice({ kind: 'error', title: formatted.title, message: formatted.message });
     } finally {
       setRegBusy(false);
     }
@@ -130,9 +158,6 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
     }
   }
 
-  const isStudent = user?.role === 'student';
-  const isOrganizerOrAdmin = user?.role === 'organizer' || user?.role === 'admin';
-
   if (loading) return <p className="muted">Loading activity details…</p>;
   if (error) {
     return (
@@ -140,13 +165,20 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
         <Link to="/activities" className="back-link">
           ← Back to activities
         </Link>
-        <StatusAlert kind="error" message={error.message} details={error.details} />
+        <StatusAlert
+          kind="error"
+          title={error.title}
+          message={error.message}
+          details={error.details}
+        />
       </div>
     );
   }
   if (!activity) return null;
 
-  const isFull = activity.registered_count >= activity.seat_capacity;
+  const isFull = activity.remaining_seats === 0;
+  const isRegistered = registration?.status === 'registered';
+  const wasCancelled = registration?.status === 'cancelled';
 
   return (
     <div className="stack-lg">
@@ -172,7 +204,11 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
 
       <section className="card stack">
         <div className="card-meta">
-          <span className="badge badge-neutral">Status: {activity.status}</span>
+          <span
+            className={`badge ${activity.status === 'archived' ? 'badge-danger' : 'badge-neutral'}`}
+          >
+            Status: {activity.status}
+          </span>
           <span className="muted small">ID: {activity.id}</span>
         </div>
 
@@ -191,29 +227,46 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
           </div>
         </dl>
 
-        <CapacityMeter registered={activity.registered_count} capacity={activity.seat_capacity} />
+        <CapacityMeter
+          registered={activity.registered_count}
+          capacity={activity.seat_capacity}
+          remainingSeats={activity.remaining_seats}
+        />
 
         {isStudent && (
           <div className="action-box stack">
             <h3>Student Registration</h3>
-            {regNotice && <StatusAlert kind={regNotice.kind} message={regNotice.message} />}
+            {regNotice && (
+              <StatusAlert
+                kind={regNotice.kind}
+                title={regNotice.title}
+                message={regNotice.message}
+              />
+            )}
             <div className="button-row">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleRegister}
-                disabled={regBusy || isFull || registration?.status === 'registered'}
-              >
-                {regBusy ? 'Working…' : isFull ? 'Activity Full' : 'Register for Activity'}
-              </button>
-              {registration?.status === 'registered' && (
+              {!isRegistered ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleRegister}
+                  disabled={regBusy || isFull || activity.status !== 'published'}
+                >
+                  {regBusy
+                    ? 'Working…'
+                    : isFull
+                      ? 'Activity Full'
+                      : wasCancelled
+                        ? 'Re-register for Activity'
+                        : 'Register for Activity'}
+                </button>
+              ) : (
                 <button
                   type="button"
                   className="btn btn-danger"
                   onClick={handleCancel}
                   disabled={regBusy}
                 >
-                  Cancel Registration
+                  {regBusy ? 'Cancelling…' : 'Cancel Registration'}
                 </button>
               )}
               <Link to="/registrations" className="btn btn-secondary">

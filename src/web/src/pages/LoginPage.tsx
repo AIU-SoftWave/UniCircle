@@ -10,7 +10,9 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<{ message: string; details: string[] } | null>(null);
+  const [error, setError] = useState<{ title?: string; message: string; details: string[] } | null>(
+    null,
+  );
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -35,7 +37,14 @@ export function LoginPage() {
           student family events.
         </p>
 
-        {error && <StatusAlert kind="error" message={error.message} details={error.details} />}
+        {error && (
+          <StatusAlert
+            kind="error"
+            title={error.title}
+            message={error.message}
+            details={error.details}
+          />
+        )}
 
         <form onSubmit={handleSubmit} className="stack">
           <label className="field">
