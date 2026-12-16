@@ -1,0 +1,11 @@
+# Minimal root build context for infra/caddy/Dockerfile (multi-stage SPA + Caddy).
+# Service-specific builds (src/api, src/web) use their own .dockerignore files.
+*
+!src/web/
+!infra/caddy/
+src/web/node_modules
+src/web/dist
+**/.git
+**/.env
+**/.env.*
+**/*.log

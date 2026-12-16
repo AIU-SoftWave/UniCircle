@@ -1,5 +1,6 @@
 services:
   api: !reset null
+  proxy: !reset null
   db:
     ports:
       - target: 5432

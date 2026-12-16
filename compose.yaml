@@ -19,6 +19,8 @@ services:
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
       # Keep true behind HTTPS (Caddy). false only for local http://localhost demos.
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      # Trust X-Forwarded-Proto/For from Caddy so ASP.NET Core recognizes HTTPS for Secure/antiforgery cookies.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       DATA_PROTECTION_KEYS_DIR: /var/lib/unicircle/keys
       DB_STARTUP_RETRIES: ${DB_STARTUP_RETRIES:-30}
       # Private versioned S3 bucket (ADR-002). Credentials come only from EC2
@@ -47,6 +49,34 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
+  proxy:
+    build:
+      context: .
+      dockerfile: infra/caddy/Dockerfile
+    image: unicircle-proxy:0.1
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # TLS certificates and Caddy state survive container recreation.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [app_net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *logging
+
   db:
     image: postgres:16-alpine
     environment:
@@ -73,3 +103,5 @@ networks:
 volumes:
   db_data: {}
   api_keys: {}
+  caddy_data: {}
+  caddy_config: {}
