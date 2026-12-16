@@ -87,7 +87,7 @@ jobs:
           docker compose --env-file .env.example -f compose.yaml -f infra/compose.ebs.yaml -f infra/compose.db-ec2.yaml config --quiet
       - name: Validate Caddyfile
         run: >
-          docker run --rm -v "$PWD/infra/caddy":/etc/caddy:ro caddy:2-alpine
+          docker run --rm -v "$PWD/infra/caddy":/etc/caddy:ro public.ecr.aws/docker/library/caddy:2-alpine
           caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build API image
         run: docker build --tag unicircle-api:ci src/api
