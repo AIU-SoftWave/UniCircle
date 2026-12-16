@@ -21,6 +21,10 @@ services:
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       DATA_PROTECTION_KEYS_DIR: /var/lib/unicircle/keys
       DB_STARTUP_RETRIES: ${DB_STARTUP_RETRIES:-30}
+      # Private versioned S3 bucket (ADR-002). Credentials come only from EC2
+      # LabInstanceProfile via IMDSv2; never put AWS access keys in .env.
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
     ports:
       # Loopback by default: /health/ready stays internal and clients cannot
       # bypass the reverse proxy. Set APP_BIND_IP in .env to change it.

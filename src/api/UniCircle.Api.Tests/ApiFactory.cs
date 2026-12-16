@@ -1,15 +1,19 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UniCircle.Api.Attachments;
 using UniCircle.Api.Auth;
 using UniCircle.Api.Database;
+using UniCircle.Api.Storage;
 
 namespace UniCircle.Api.Tests;
 
@@ -24,6 +28,10 @@ public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string TestUserHeader = "X-Test-User";
 
+    internal FakeObjectStorage ObjectStorage { get; } = new();
+
+    internal InMemoryAttachmentStore AttachmentStore { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("DB_HOST", "db.invalid");
@@ -31,11 +39,18 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("DB_USER", "unused");
         builder.UseSetting("DB_PASSWORD", "unused");
         builder.UseSetting("AUTH_COOKIE_SECURE", "false");
+        builder.UseSetting("S3_BUCKET", "unicircle-test-placeholder");
 
         builder.ConfigureTestServices(services =>
         {
             var startup = services.Single(d => d.ImplementationType == typeof(DatabaseStartup));
             services.Remove(startup);
+
+            // Tests never contact AWS or PostgreSQL.
+            services.RemoveAll<IObjectStorage>();
+            services.AddSingleton<IObjectStorage>(ObjectStorage);
+            services.RemoveAll<IAttachmentStore>();
+            services.AddSingleton<IAttachmentStore>(AttachmentStore);
 
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
                 TestAuthHandler.SchemeName, _ => { });
@@ -53,6 +68,21 @@ public class ApiFactory : WebApplicationFactory<Program>
         var client = CreateClient();
         if (role is not null)
             client.DefaultRequestHeaders.Add(TestUserHeader, $"{role}:{userId ?? Guid.NewGuid()}");
+        return client;
+    }
+
+    /// <summary>
+    /// Test identities use the cookie authentication type, so mutating requests must carry
+    /// a valid antiforgery token just like browser sessions (ADR-004).
+    /// </summary>
+    public async Task<HttpClient> MutatingClientAsAsync(string? role, Guid? userId = null)
+    {
+        var client = ClientAs(role, userId);
+        var response = await client.GetAsync("/api/auth/csrf");
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var token = json.RootElement.GetProperty("csrf_token").GetString();
+        client.DefaultRequestHeaders.Add(AuthSetup.CsrfHeaderName, token);
         return client;
     }
 }

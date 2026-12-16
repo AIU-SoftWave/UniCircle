@@ -1,10 +1,25 @@
+using System.Security.Claims;
 using System.Text;
 using Npgsql;
+using UniCircle.Api.Auth;
 
 namespace UniCircle.Api.Activities;
 
 /// <summary>Visibility scope for reading activities based on caller role (SRS §4.1, §5.2).</summary>
-internal readonly record struct ActivityVisibility(bool CanSeeAll, Guid? OwnedByOrganizerId);
+internal readonly record struct ActivityVisibility(bool CanSeeAll, Guid? OwnedByOrganizerId)
+{
+    public static ActivityVisibility For(ClaimsPrincipal user) =>
+        user.IsInRole(Roles.Admin)
+            ? new ActivityVisibility(CanSeeAll: true, OwnedByOrganizerId: null)
+            : user.IsInRole(Roles.Organizer)
+                ? new ActivityVisibility(CanSeeAll: false, OwnedByOrganizerId: user.UserId())
+                : new ActivityVisibility(CanSeeAll: false, OwnedByOrganizerId: null);
+
+    public bool CanView(string status, Guid familyOrganizerId) =>
+        CanSeeAll
+        || status == ActivityStatuses.Published
+        || (OwnedByOrganizerId is Guid callerId && familyOrganizerId == callerId);
+}
 
 /// <summary>Current persisted state of an activity, locked for update.</summary>
 internal sealed record ActivityForUpdate(

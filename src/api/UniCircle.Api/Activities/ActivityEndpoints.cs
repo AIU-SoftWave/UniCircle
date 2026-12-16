@@ -80,14 +80,14 @@ internal static class ActivityEndpoints
         int take = limit ?? ActivityValidation.DefaultLimit, skip = offset ?? 0;
 
         var page = await store.ListActivitiesAsync(
-            VisibilityFor(user), family_id, from?.UtcDateTime, to?.UtcDateTime, take, skip, ct);
+            ActivityVisibility.For(user), family_id, from?.UtcDateTime, to?.UtcDateTime, take, skip, ct);
         return Results.Ok(page);
     }
 
     private static async Task<IResult> GetActivity(
         Guid activityId, ClaimsPrincipal user, IActivityStore store, CancellationToken ct)
     {
-        var activity = await store.GetActivityAsync(activityId, VisibilityFor(user), ct);
+        var activity = await store.GetActivityAsync(activityId, ActivityVisibility.For(user), ct);
         return activity is not null ? Results.Ok(activity) : ApiErrors.NotFound("Activity");
     }
 
@@ -148,11 +148,4 @@ internal static class ActivityEndpoints
             updated.Id, updated.StudentFamilyId, user.UserId(), updated.Status, updated.SeatCapacity);
         return Results.Ok(updated);
     }
-
-    private static ActivityVisibility VisibilityFor(ClaimsPrincipal user) =>
-        user.IsInRole(Roles.Admin)
-            ? new ActivityVisibility(CanSeeAll: true, OwnedByOrganizerId: null)
-            : user.IsInRole(Roles.Organizer)
-                ? new ActivityVisibility(CanSeeAll: false, OwnedByOrganizerId: user.UserId())
-                : new ActivityVisibility(CanSeeAll: false, OwnedByOrganizerId: null);
 }
