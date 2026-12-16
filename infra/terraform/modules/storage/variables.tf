@@ -1,3 +1,8 @@
+variable "aws_region" {
+  description = "Region for the S3 bucket (passed to the AWS CLI helper)."
+  type        = string
+}
+
 variable "target_instance_id" {
   description = "Database-bearing EC2 instance that receives the data volume."
   type        = string
@@ -29,6 +34,6 @@ variable "s3_bucket_name" {
 }
 
 variable "s3_force_destroy" {
-  description = "Allow terraform destroy to delete all object versions."
+  description = "Let terraform destroy delete all object versions before deleting the bucket."
   type        = bool
 }

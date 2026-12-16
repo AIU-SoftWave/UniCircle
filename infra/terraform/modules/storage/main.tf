@@ -25,24 +25,41 @@ resource "aws_volume_attachment" "data" {
   stop_instance_before_detaching = true
 }
 
+data "aws_partition" "current" {}
+
+locals {
+  bucket_arn = "arn:${data.aws_partition.current.partition}:s3:::${var.s3_bucket_name}"
+}
+
+# Learner Lab's SCP denies s3:GetBucketObjectLockConfiguration, which the
+# hashicorp/aws `aws_s3_bucket` resource always reads (AccessDenied -> apply
+# fails). So only the bucket container is created/deleted via AWS CLI v2; all
+# security settings below remain declarative Terraform resources.
+#
 # Server access logging is intentionally off: it needs a second bucket (extra
 # cost and another resource to clean up in Learner Lab). CloudTrail management
 # events cover bucket-level auditing for this course project.
-resource "aws_s3_bucket" "this" { # NOSONAR(terraform:S6258)
-  bucket = var.s3_bucket_name
+resource "terraform_data" "bucket" {
+  input = {
+    bucket        = var.s3_bucket_name
+    region        = var.aws_region
+    force_destroy = var.s3_force_destroy
+    script        = "${path.module}/scripts/s3_bucket.sh"
+  }
 
-  # R8: lets `terraform destroy` remove all versions + delete markers without
-  # Lambda custom resources or new IAM roles (blocked in Learner Lab).
-  force_destroy = var.s3_force_destroy
+  provisioner "local-exec" {
+    command = "bash \"${self.input.script}\" create \"${self.input.bucket}\" \"${self.input.region}\""
+  }
 
-  tags = {
-    Name = var.s3_bucket_name
-    Role = "storage"
+  # R8: empties all versions + delete markers (like force_destroy) then deletes.
+  provisioner "local-exec" {
+    when    = destroy
+    command = "bash \"${self.input.script}\" destroy \"${self.input.bucket}\" \"${self.input.region}\" \"${self.input.force_destroy}\""
   }
 }
 
 resource "aws_s3_bucket_public_access_block" "this" {
-  bucket = aws_s3_bucket.this.id
+  bucket = terraform_data.bucket.input.bucket
 
   block_public_acls       = true
   ignore_public_acls      = true
@@ -51,7 +68,7 @@ resource "aws_s3_bucket_public_access_block" "this" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "this" {
-  bucket = aws_s3_bucket.this.id
+  bucket = terraform_data.bucket.input.bucket
 
   rule {
     object_ownership = "BucketOwnerEnforced"
@@ -59,7 +76,7 @@ resource "aws_s3_bucket_ownership_controls" "this" {
 }
 
 resource "aws_s3_bucket_versioning" "this" {
-  bucket = aws_s3_bucket.this.id
+  bucket = terraform_data.bucket.input.bucket
 
   versioning_configuration {
     status = "Enabled"
@@ -67,7 +84,7 @@ resource "aws_s3_bucket_versioning" "this" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
-  bucket = aws_s3_bucket.this.id
+  bucket = terraform_data.bucket.input.bucket
 
   rule {
     apply_server_side_encryption_by_default {
@@ -80,7 +97,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
 # Deny any request not made over TLS (aws:SecureTransport = false).
 # Inline JSON keeps this module free of any aws_iam_* blocks.
 resource "aws_s3_bucket_policy" "tls_only" {
-  bucket = aws_s3_bucket.this.id
+  bucket = terraform_data.bucket.input.bucket
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -89,7 +106,7 @@ resource "aws_s3_bucket_policy" "tls_only" {
       Effect    = "Deny"
       Principal = "*"
       Action    = "s3:*"
-      Resource  = [aws_s3_bucket.this.arn, "${aws_s3_bucket.this.arn}/*"]
+      Resource  = [local.bucket_arn, "${local.bucket_arn}/*"]
       Condition = { Bool = { "aws:SecureTransport" = "false" } }
     }]
   })

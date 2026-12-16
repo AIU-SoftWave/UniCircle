@@ -59,6 +59,8 @@ module "compute" {
 module "storage" {
   source = "./modules/storage"
 
+  aws_region = var.aws_region
+
   # DB-bearing host: private DB EC2 in 2-EC2 mode, App EC2 in single-EC2 fallback.
   target_instance_id = module.compute.db_bearing_instance_id
   target_az          = module.compute.db_bearing_instance_az

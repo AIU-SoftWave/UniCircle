@@ -3,6 +3,10 @@
 # they are NOT evidence of a live Learner Lab apply.
 
 mock_provider "aws" {
+  # Make mocked computed values known at plan time. Runs stay in plan mode so
+  # the S3 local-exec provisioner (real AWS CLI) never executes in tests.
+  override_during = plan
+
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "000000000000"
@@ -23,6 +27,7 @@ mock_provider "aws" {
 
   mock_resource "aws_instance" {
     defaults = {
+      id                = "i-00000000000000000"
       availability_zone = "us-east-1a"
     }
   }
@@ -34,7 +39,7 @@ variables {
 }
 
 run "two_ec2_topology" {
-  command = apply # mocked provider: no real AWS calls
+  command = plan
 
   assert {
     condition     = length(module.compute.db_instance_id[*]) == 1
@@ -53,7 +58,7 @@ run "two_ec2_topology" {
 }
 
 run "single_ec2_fallback" {
-  command = apply # mocked provider: no real AWS calls
+  command = plan
 
   variables {
     enable_private_db_ec2 = false

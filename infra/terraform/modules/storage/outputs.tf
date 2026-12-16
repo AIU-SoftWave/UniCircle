@@ -10,10 +10,10 @@ output "ebs_data_az" {
 
 output "s3_bucket_name" {
   description = "S3 bucket name."
-  value       = aws_s3_bucket.this.bucket
+  value       = terraform_data.bucket.input.bucket
 }
 
 output "s3_bucket_arn" {
   description = "S3 bucket ARN."
-  value       = aws_s3_bucket.this.arn
+  value       = local.bucket_arn
 }
