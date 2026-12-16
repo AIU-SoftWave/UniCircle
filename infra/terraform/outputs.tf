@@ -91,3 +91,8 @@ output "s3_bucket_arn" {
   description = "Private versioned S3 bucket ARN."
   value       = module.storage.s3_bucket_arn
 }
+
+output "s3_cors_allowed_origin" {
+  description = "HTTPS origin allowed by the S3 bucket CORS rule for browser presigned uploads."
+  value       = module.storage.s3_cors_allowed_origin
+}

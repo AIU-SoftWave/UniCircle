@@ -114,3 +114,25 @@ resource "aws_s3_bucket_policy" "tls_only" {
   # Apply after Block Public Access so the policy is evaluated with BPA ON.
   depends_on = [aws_s3_bucket_public_access_block.this]
 }
+
+# Allow browser presigned POST uploads and presigned GET downloads strictly
+# from https://<app_domain> (SRS §4.2, Issue #90). Never allow wildcard origins.
+resource "aws_s3_bucket_cors_configuration" "this" {
+  bucket = terraform_data.bucket.input.bucket
+
+  cors_rule {
+    id = "unicircle-browser-presigned-uploads"
+    allowed_headers = [
+      "Content-Type",
+      "Content-Length",
+      "Content-MD5",
+      "x-amz-date",
+      "x-amz-security-token",
+      "x-amz-content-sha256",
+    ]
+    allowed_methods = ["GET", "POST"]
+    allowed_origins = ["https://${var.app_domain}"]
+    expose_headers  = ["ETag", "x-amz-version-id"]
+    max_age_seconds = 3600
+  }
+}

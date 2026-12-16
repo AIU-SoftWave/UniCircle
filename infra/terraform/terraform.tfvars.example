@@ -14,6 +14,10 @@ key_name = "<YOUR_EC2_KEY_PAIR_NAME>"
 #   echo "$(curl -fsS https://checkip.amazonaws.com)/32"
 operator_cidr = "<OPERATOR_IP>/32"
 
+# Public HTTPS DNS hostname for UniCircle (bare hostname only: no http://, no *, no bare IPv4).
+# Restricts S3 bucket CORS AllowedOrigins to https://<app_domain>.
+app_domain = "<APP_DOMAIN>"
+
 # true  = 2-EC2 topology (public App t3.small + private DB t3.micro)
 # false = single-EC2 Core fallback (DB container on the App host)
 enable_private_db_ec2 = true
