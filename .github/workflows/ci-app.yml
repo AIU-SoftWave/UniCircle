@@ -18,7 +18,7 @@ jobs:
     services:
       postgres:
         # Registration endpoint tests run against a real PostgreSQL database.
-        image: postgres:16-alpine
+        image: public.ecr.aws/docker/library/postgres:16-alpine
         env:
           POSTGRES_USER: unicircle_test
           POSTGRES_PASSWORD: unicircle_test

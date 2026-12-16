@@ -20,7 +20,7 @@ namespace UniCircle.Api.Tests;
 /// role policies, ownership and the CSRF check behave as they do in production.
 /// Only checks that fail before any database call are tested here.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string TestUserHeader = "X-Test-User";
 

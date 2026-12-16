@@ -17,10 +17,11 @@ and `docs/02-srs/SRS.md`. Database access uses plain SQL through `Npgsql`.
 | `POST` | `/api/auth/logout` | signed in | Ends the cookie session (`204`). |
 | `GET` | `/api/auth/csrf` | signed in | Fresh CSRF token (e.g. after a page reload). |
 | `GET` | `/api/users/me` | signed in | Id, e-mail, role, `created_at`. |
-| `GET` | `/api/student-families?limit=&offset=` | signed in | Seeded synthetic families. |
+| `GET` | `/api/student-families?limit=&offset=` | signed in | Seeded synthetic families (paginated, includes `organizer_id`). |
 | `POST` | `/api/activities` | organizer of that family, or admin | Create + publish an activity (SRS §5.1 body). |
-| `GET` | `/api/activities?family_id=&from=&to=&limit=&offset=` | signed in | Published activities, paged. |
-| `GET` | `/api/activities/{activityId}` | signed in | One published activity with `registered_count`. |
+| `GET` | `/api/activities?family_id=&from=&to=&limit=&offset=` | signed in | Filtered, paginated activities (published-only for students; organizers also see own non-published; admin sees all). |
+| `GET` | `/api/activities/{activityId}` | signed in | Activity details with `seat_capacity`, `registered_count`, and `remaining_seats`. |
+| `PATCH` | `/api/activities/{activityId}` | organizer of that family, or admin | Partial update of title, schedule, venue, `seat_capacity` (`409` if below `registered_count`), or `status` (`published`/`archived`). |
 
 Errors use the SRS §5.3 envelope: `{"error":{"code":"VALIDATION_ERROR","message":"...","details":[...]}}`.
 

@@ -18,6 +18,7 @@ builder.Services.AddSingleton(_ =>
     NpgsqlDataSource.Create(DatabaseSettings.BuildConnectionString(builder.Configuration)));
 builder.Services.AddSingleton<Migrator>();
 builder.Services.AddSingleton<SampleData>();
+builder.Services.AddSingleton<IActivityStore, PostgresActivityStore>();
 builder.Services.AddHostedService<DatabaseStartup>();
 builder.AddUniCircleAuth();
 

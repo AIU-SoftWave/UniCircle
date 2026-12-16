@@ -63,4 +63,39 @@ public class ActivityValidationTests
     [Fact]
     public void List_to_before_from_is_rejected() =>
         Assert.Equal("to", Assert.Single(ActivityValidation.ValidateList(Start, Start.AddDays(-1), null, null)).Field);
+
+    private static IEnumerable<string> UpdateFields(UpdateActivityRequest? req) =>
+        ActivityValidation.ValidateUpdate(req).Select(e => e.Field);
+
+    [Fact]
+    public void Update_missing_or_empty_body_is_rejected()
+    {
+        Assert.Equal(["body"], UpdateFields(null));
+        Assert.Equal(["body"], UpdateFields(new UpdateActivityRequest(null, null, null, null, null, null)));
+    }
+
+    [Fact]
+    public void Update_valid_partial_fields_have_no_errors()
+    {
+        Assert.Empty(UpdateFields(new UpdateActivityRequest("Updated Title", null, null, null, null, null)));
+        Assert.Empty(UpdateFields(new UpdateActivityRequest(null, null, null, null, 50, ActivityStatuses.Archived)));
+        Assert.Empty(UpdateFields(new UpdateActivityRequest(null, Start, Start.AddHours(2), "Hall B", null, ActivityStatuses.Published)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(ActivityValidation.MaxSeatCapacity + 1)]
+    public void Update_seat_capacity_out_of_range_is_rejected(int capacity) =>
+        Assert.Equal(["seat_capacity"], UpdateFields(new UpdateActivityRequest(null, null, null, null, capacity, null)));
+
+    [Fact]
+    public void Update_invalid_schedule_text_or_status_is_rejected()
+    {
+        Assert.Equal(["ends_at"], UpdateFields(new UpdateActivityRequest(null, Start, Start, null, null, null)));
+        Assert.Equal(["title"], UpdateFields(new UpdateActivityRequest("   ", null, null, null, null, null)));
+        Assert.Equal(["venue"], UpdateFields(new UpdateActivityRequest(null, null, null, new string('v', ActivityValidation.MaxVenueLength + 1), null, null)));
+        Assert.Equal(["status"], UpdateFields(new UpdateActivityRequest(null, null, null, null, null, "draft")));
+        Assert.Equal(["status"], UpdateFields(new UpdateActivityRequest(null, null, null, null, null, "deleted")));
+    }
 }
