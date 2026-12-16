@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { cancelRegistration, listMyRegistrations, registerForActivity } from '../api/client';
 import type { StudentRegistrationItem } from '../api/types';
-import { PageHeader, StatusAlert } from '../components/StatusAlert';
+import { PageHeader, Pagination, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
 import { formatApiError, formatDateTime } from '../utils/format';
 
@@ -75,9 +75,6 @@ export function MyRegistrationsPage() {
       setBusyId(null);
     }
   }
-
-  const hasPrev = offset > 0;
-  const hasNext = offset + PAGE_SIZE < total;
 
   return (
     <div className="stack-lg">
@@ -171,29 +168,13 @@ export function MyRegistrationsPage() {
             })}
           </ul>
 
-          <div className="pagination">
-            <span className="muted small">
-              Showing {offset + 1}–{Math.min(offset + items.length, total)} of {total}
-            </span>
-            <div className="pagination-buttons">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!hasPrev}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!hasNext}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            itemCount={items.length}
+            total={total}
+            onChange={setOffset}
+          />
         </>
       )}
     </div>

@@ -10,9 +10,9 @@ import {
 } from '../api/client';
 import type { Activity, AttachmentSummary, RegistrationResponse, StudentFamily } from '../api/types';
 import { useAuth } from '../auth/useAuth';
-import { CapacityMeter, PageHeader, StatusAlert } from '../components/StatusAlert';
+import { AttachmentList, CapacityMeter, PageHeader, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
-import { formatApiError, formatBytes, formatCategory, formatDateTime } from '../utils/format';
+import { formatApiError, formatCategory, formatDateTime } from '../utils/format';
 
 export function ActivityDetailPage({ activityId }: { activityId: string }) {
   const { user } = useAuth();
@@ -297,28 +297,11 @@ export function ActivityDetailPage({ activityId }: { activityId: string }) {
         ) : attachments.length === 0 ? (
           <p className="muted">No confirmed posters or rulebooks uploaded for this activity yet.</p>
         ) : (
-          <ul className="item-list">
-            {attachments.map((att) => (
-              <li key={att.attachment_id} className="item-row">
-                <div>
-                  <strong>{att.file_name || att.kind}</strong>
-                  <div className="muted small">
-                    {att.kind} · {att.content_type} · {formatBytes(att.size_bytes)} · version{' '}
-                    <code>{att.s3_version_id.slice(0, 12)}</code> · confirmed{' '}
-                    {formatDateTime(att.confirmed_at)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={downloadingId === att.attachment_id}
-                  onClick={() => handleDownloadAttachment(att)}
-                >
-                  {downloadingId === att.attachment_id ? 'Preparing link…' : 'Download'}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <AttachmentList
+            attachments={attachments}
+            downloadingId={downloadingId}
+            onDownload={handleDownloadAttachment}
+          />
         )}
       </section>
     </div>

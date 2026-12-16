@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
+import type { AttachmentSummary } from '../api/types';
+import { formatBytes, formatDateTime } from '../utils/format';
 
 interface StatusAlertProps {
-  kind: 'error' | 'success' | 'info' | 'todo';
-  title?: string;
-  message: string;
-  details?: string[];
+  readonly kind: 'error' | 'success' | 'info' | 'todo';
+  readonly title?: string;
+  readonly message: string;
+  readonly details?: readonly string[];
 }
 
 export function StatusAlert({ kind, title, message, details }: StatusAlertProps) {
@@ -28,9 +30,9 @@ export function CapacityMeter({
   capacity,
   remainingSeats,
 }: {
-  registered: number;
-  capacity: number;
-  remainingSeats?: number;
+  readonly registered: number;
+  readonly capacity: number;
+  readonly remainingSeats?: number;
 }) {
   const remaining = remainingSeats ?? Math.max(0, capacity - registered);
   const pct = capacity > 0 ? Math.min(100, Math.round((registered / capacity) * 100)) : 100;
@@ -61,9 +63,9 @@ export function PageHeader({
   subtitle,
   actions,
 }: {
-  title: string;
-  subtitle?: string;
-  actions?: ReactNode;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly actions?: ReactNode;
 }) {
   return (
     <div className="page-header">
@@ -72,6 +74,83 @@ export function PageHeader({
         {subtitle && <p className="muted">{subtitle}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function AttachmentList({
+  attachments,
+  downloadingId,
+  onDownload,
+}: {
+  readonly attachments: readonly AttachmentSummary[];
+  readonly downloadingId: string | null;
+  readonly onDownload: (att: AttachmentSummary) => void;
+}) {
+  return (
+    <ul className="item-list">
+      {attachments.map((att) => (
+        <li key={att.attachment_id} className="item-row">
+          <div>
+            <strong>{att.file_name || att.kind}</strong>
+            <div className="muted small">
+              {att.kind} · {att.content_type} · {formatBytes(att.size_bytes)} · version{' '}
+              <code>{att.s3_version_id.slice(0, 12)}</code> · confirmed{' '}
+              {formatDateTime(att.confirmed_at)}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={downloadingId === att.attachment_id}
+            onClick={() => onDownload(att)}
+          >
+            {downloadingId === att.attachment_id ? 'Preparing link…' : 'Download'}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Pagination({
+  offset,
+  pageSize,
+  itemCount,
+  total,
+  onChange,
+}: {
+  readonly offset: number;
+  readonly pageSize: number;
+  readonly itemCount: number;
+  readonly total: number;
+  readonly onChange: (nextOffset: number) => void;
+}) {
+  const hasPrev = offset > 0;
+  const hasNext = offset + pageSize < total;
+  return (
+    <div className="pagination">
+      <span className="muted small">
+        Showing {offset + 1}–{Math.min(offset + itemCount, total)} of {total}
+      </span>
+      <div className="pagination-buttons">
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={!hasPrev}
+          onClick={() => onChange(Math.max(0, offset - pageSize))}
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={!hasNext}
+          onClick={() => onChange(offset + pageSize)}
+        >
+          Next
+        </button>
+      </div>
     </div>
   );
 }

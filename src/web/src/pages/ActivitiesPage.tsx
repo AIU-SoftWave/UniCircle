@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { listActivities, listStudentFamilies } from '../api/client';
 import type { Activity, StudentFamily } from '../api/types';
 import { useAuth } from '../auth/useAuth';
-import { CapacityMeter, PageHeader, StatusAlert } from '../components/StatusAlert';
+import { CapacityMeter, PageHeader, Pagination, StatusAlert } from '../components/StatusAlert';
 import { Link } from '../router';
 import { formatApiError, formatCategory, formatDateTime } from '../utils/format';
 
@@ -93,8 +93,6 @@ export function ActivitiesPage() {
   }
 
   const isOrganizerOrAdmin = user?.role === 'organizer' || user?.role === 'admin';
-  const hasPrev = offset > 0;
-  const hasNext = offset + PAGE_SIZE < total;
 
   return (
     <div className="stack-lg">
@@ -232,29 +230,13 @@ export function ActivitiesPage() {
             })}
           </div>
 
-          <div className="pagination">
-            <span className="muted small">
-              Showing {offset + 1}–{Math.min(offset + activities.length, total)} of {total}
-            </span>
-            <div className="pagination-buttons">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!hasPrev}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!hasNext}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            offset={offset}
+            pageSize={PAGE_SIZE}
+            itemCount={activities.length}
+            total={total}
+            onChange={setOffset}
+          />
         </>
       )}
     </div>
