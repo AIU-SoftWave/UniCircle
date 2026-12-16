@@ -193,11 +193,12 @@ export interface DownloadUrlResponse {
   expires_at: string;
 }
 
-// TODO (#51): confirm exact roster export response once #51 merges.
+// Roster Export contract (#51)
 export interface RosterExportResponse {
-  attachment_id?: string;
-  object_key?: string;
+  export_id: string;
+  object_key: string;
+  row_count: number;
   download_url: string;
+  s3_version_id?: string | null;
   expires_at: string;
-  row_count?: number;
 }

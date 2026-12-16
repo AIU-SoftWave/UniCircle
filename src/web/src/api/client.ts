@@ -173,10 +173,6 @@ export async function uploadToPresignedPost(
   }
 }
 
-export function isEndpointUnavailable(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 404 || err.status === 405 || err.status === 501);
-}
-
 // ============================================================================
 // Auth API (implemented in #47)
 // ============================================================================
@@ -338,12 +334,9 @@ export async function getMyCvDownloadUrl(): Promise<DownloadUrlResponse> {
 }
 
 // ============================================================================
-// Roster Export API — TODO (#51): backend endpoint not merged yet
+// Roster Export API (implemented in #51)
 // ============================================================================
 
-/**
- * TODO (#51): Wire to merged POST /api/activities/{activityId}/roster-exports once #51 lands.
- */
 export async function exportActivityRoster(activityId: string): Promise<RosterExportResponse> {
   return apiRequest<RosterExportResponse>(
     `/api/activities/${encodeURIComponent(activityId)}/roster-exports`,

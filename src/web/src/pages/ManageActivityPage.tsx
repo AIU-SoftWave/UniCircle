@@ -4,7 +4,6 @@ import {
   exportActivityRoster,
   getActivity,
   getActivityAttachmentDownloadUrl,
-  isEndpointUnavailable,
   listActivityAttachments,
   listStudentFamilies,
   requestActivityAttachmentUploadUrl,
@@ -35,7 +34,7 @@ const MAX_RULEBOOK_BYTES = 10 * 1024 * 1024; // 10 MB per SRS §4.2
  * Organizer Manage Activity page covering:
  * - Edit & Archive (#48: PATCH /api/activities/{activityId})
  * - Poster & Rulebook presigned-POST upload + confirm + download (#50)
- * - Attendee CSV Roster export (TODO #51: POST /api/activities/{activityId}/roster-exports)
+ * - Attendee CSV Roster export (#51: POST /api/activities/{activityId}/roster-exports)
  */
 export function ManageActivityPage({ activityId }: { activityId: string }) {
   const { user } = useAuth();
@@ -73,12 +72,14 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
     details?: string[];
   } | null>(null);
 
-  // Roster export state (TODO #51)
+  // Roster export state (wired to #51)
   const [rosterBusy, setRosterBusy] = useState(false);
   const [rosterResult, setRosterResult] = useState<RosterExportResponse | null>(null);
   const [rosterNotice, setRosterNotice] = useState<{
-    kind: 'success' | 'error' | 'todo';
+    kind: 'success' | 'error';
+    title?: string;
     message: string;
+    details?: string[];
   } | null>(null);
 
   const loadActivity = useCallback(async () => {
@@ -281,18 +282,18 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
       setRosterResult(res);
       setRosterNotice({
         kind: 'success',
-        message: 'Roster CSV generated in private S3. Use the short-lived link below to download.',
+        title: 'Roster CSV ready',
+        message: `Generated CSV with ${res.row_count} registered attendee${res.row_count === 1 ? '' : 's'} (export ID: ${res.export_id}).`,
       });
+      window.open(res.download_url, '_blank', 'noopener,noreferrer');
     } catch (err) {
-      if (isEndpointUnavailable(err)) {
-        setRosterNotice({
-          kind: 'todo',
-          message:
-            'TODO (#51): POST /api/activities/{activityId}/roster-exports is not merged on the backend yet.',
-        });
-      } else {
-        setRosterNotice({ kind: 'error', message: formatApiError(err).message });
-      }
+      const formatted = formatApiError(err);
+      setRosterNotice({
+        kind: 'error',
+        title: formatted.title,
+        message: formatted.message,
+        details: formatted.details,
+      });
     } finally {
       setRosterBusy(false);
     }
@@ -509,12 +510,18 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
 
       <section className="card stack">
         <h2>Attendee Roster Export (CSV)</h2>
-        <StatusAlert
-          kind="todo"
-          title="Phase 2 backend integration (#51)"
-          message="Wired to POST /api/activities/{activityId}/roster-exports to generate a private S3 CSV and return a short-lived download URL."
-        />
-        {rosterNotice && <StatusAlert kind={rosterNotice.kind} message={rosterNotice.message} />}
+        <p className="muted small">
+          Generates a CSV of currently registered attendees in private Amazon S3 and opens a
+          short-lived presigned download URL.
+        </p>
+        {rosterNotice && (
+          <StatusAlert
+            kind={rosterNotice.kind}
+            title={rosterNotice.title}
+            message={rosterNotice.message}
+            details={rosterNotice.details}
+          />
+        )}
 
         <div className="button-row">
           <button
@@ -523,7 +530,7 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
             onClick={handleExportRoster}
             disabled={rosterBusy}
           >
-            {rosterBusy ? 'Generating CSV…' : 'Export Attendee Roster CSV'}
+            {rosterBusy ? 'Generating CSV…' : 'Export roster (CSV)'}
           </button>
           {rosterResult && (
             <a
@@ -532,7 +539,8 @@ export function ManageActivityPage({ activityId }: { activityId: string }) {
               rel="noopener noreferrer"
               className="btn btn-secondary"
             >
-              Download Roster CSV (expires {formatDateTime(rosterResult.expires_at)})
+              Download CSV ({rosterResult.row_count} rows · expires{' '}
+              {formatDateTime(rosterResult.expires_at)})
             </a>
           )}
         </div>
