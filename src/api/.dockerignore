@@ -2,4 +2,10 @@
 **/obj/
 UniCircle.Api.Tests/
 **/*.md
+**/.git/
+**/.vs/
+**/.vscode/
+**/*.user
+**/.DS_Store
 .env
+.env.*
