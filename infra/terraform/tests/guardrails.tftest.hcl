@@ -36,6 +36,7 @@ mock_provider "aws" {
 variables {
   key_name      = "example-key"
   operator_cidr = "203.0.113.10/32"
+  app_domain    = "unicircle.example.test"
 }
 
 run "two_ec2_topology" {
@@ -54,6 +55,11 @@ run "two_ec2_topology" {
   assert {
     condition     = output.s3_bucket_name == "unicircle-cse363-000000000000-us-east-1"
     error_message = "Bucket name must follow the CLI naming convention."
+  }
+
+  assert {
+    condition     = output.s3_cors_allowed_origin == "https://unicircle.example.test"
+    error_message = "S3 CORS AllowedOrigins must be restricted to https://<app_domain>."
   }
 }
 
@@ -105,4 +111,64 @@ run "rejects_non_learner_lab_instance_type" {
   }
 
   expect_failures = [var.app_instance_type]
+}
+
+run "rejects_empty_app_domain" {
+  command = plan
+
+  variables {
+    app_domain = ""
+  }
+
+  expect_failures = [var.app_domain]
+}
+
+run "rejects_wildcard_app_domain" {
+  command = plan
+
+  variables {
+    app_domain = "*"
+  }
+
+  expect_failures = [var.app_domain]
+}
+
+run "rejects_wildcard_subdomain_app_domain" {
+  command = plan
+
+  variables {
+    app_domain = "*.example.test"
+  }
+
+  expect_failures = [var.app_domain]
+}
+
+run "rejects_bare_ipv4_app_domain" {
+  command = plan
+
+  variables {
+    app_domain = "203.0.113.10"
+  }
+
+  expect_failures = [var.app_domain]
+}
+
+run "rejects_http_scheme_app_domain" {
+  command = plan
+
+  variables {
+    app_domain = "http://unicircle.example.test"
+  }
+
+  expect_failures = [var.app_domain]
+}
+
+run "rejects_https_scheme_app_domain" {
+  command = plan
+
+  variables {
+    app_domain = "https://unicircle.example.test"
+  }
+
+  expect_failures = [var.app_domain]
 }

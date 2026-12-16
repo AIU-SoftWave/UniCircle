@@ -10,7 +10,7 @@ This configuration describes the same topology as the AWS CLI v2 scripts that we
 | :--- | :--- | :--- |
 | `modules/network` | `infra/vpc/provision_vpc.sh` | `unicircle-vpc` (`10.0.0.0/16`), `unicircle-igw`, `unicircle-public-subnet` / `unicircle-private-subnet` (same AZ), `rtb-public` (`0.0.0.0/0 → IGW`), `rtb-private` (**local only: no IGW, no NAT**), optional `$0/hr` `vpce-s3`, `unicircle-sg-app` (`Name=sg-app`) and `unicircle-sg-db` (`Name=sg-db`) with the same SG-to-SG rules |
 | `modules/compute` | `infra/ec2/provision_ec2.sh` | `unicircle-app-ec2` (`t3.small`, public IP) and, when `enable_private_db_ec2 = true`, `unicircle-db-ec2` (`t3.micro`, no public IP). Both use `LabInstanceProfile`, IMDSv2, `cpu_credits = "standard"` and an encrypted gp3 root volume |
-| `modules/storage` | `infra/storage/provision_storage.sh` | `unicircle-db-data` (10 GiB encrypted gp3, attached at `/dev/sdf` on the host that runs the database) and the private bucket `unicircle-cse363-<account>-<region>` (Block Public Access ON, Versioning ON, SSE-S3 with bucket key, `BucketOwnerEnforced`, TLS-only bucket policy). See §1.1 for why the bucket is created by a script |
+| `modules/storage` | `infra/storage/provision_storage.sh` | `unicircle-db-data` (10 GiB encrypted gp3, attached at `/dev/sdf` on the host that runs the database) and the private bucket `unicircle-cse363-<account>-<region>` (Block Public Access ON, Versioning ON, SSE-S3 with bucket key, `BucketOwnerEnforced`, TLS-only bucket policy, and origin-restricted CORS for `https://<app_domain>` allowing `GET`/`POST`, never `*`). See §1.1 for why the bucket is created by a script |
 
 ## 1. Learner Lab guardrails built into the code
 
@@ -18,6 +18,7 @@ This configuration describes the same topology as the AWS CLI v2 scripts that we
 - No `aws_iam_*` resources. The config only refers to the existing `LabInstanceProfile` by name.
 - No NAT Gateway and no Elastic IP. Instance types are limited to `t2.micro`, `t3.micro` or `t3.small`.
 - `operator_cidr` must be a single `/32`. `0.0.0.0/0` is rejected.
+- `app_domain` must be a bare DNS hostname (e.g., `unicircle.example.test`). Empty values, wildcards (`*`), `http://`/`https://` schemes, and bare IPv4 addresses are rejected; S3 CORS `AllowedOrigins` is locked to `https://<app_domain>`.
 - No DB port is open to the internet. DB traffic is allowed only from `sg-app` to `sg-db`.
 - Provider `default_tags` add `Project=CSE363` and `ManagedBy=terraform` to every resource.
 - Public IPs are read from `terraform output`. They are never written in code.
@@ -38,13 +39,13 @@ Learner Lab's service control policy denies `s3:GetBucketObjectLockConfiguration
 ```bash
 cd infra/terraform
 cp terraform.tfvars.example terraform.tfvars   # gitignored
-# Set key_name and operator_cidr ("$(curl -fsS https://checkip.amazonaws.com)/32")
+# Set key_name, operator_cidr ("$(curl -fsS https://checkip.amazonaws.com)/32"), and app_domain
 
 terraform init
 terraform fmt -check -recursive && terraform validate
 terraform plan -out=tfplan        # review: no NAT, no EIP, no aws_iam_*
 terraform apply tfplan
-terraform output                  # app_public_ip, db_private_ip, ebs_data_volume_id, s3_bucket_name
+terraform output                  # app_public_ip, db_private_ip, ebs_data_volume_id, s3_bucket_name, s3_cors_allowed_origin
 ```
 
 **Single-EC2 fallback:** set `enable_private_db_ec2 = false` (and `enable_s3_vpce = false` if `CreateVpcEndpoint` is blocked), then run `plan`/`apply`. The EBS data volume is then attached to `unicircle-app-ec2`.
@@ -55,8 +56,8 @@ terraform output                  # app_public_ip, db_private_ip, ebs_data_volum
 
 `infra/ec2/manage_instances.sh start` revokes the old `22/tcp` rule and adds a new one with the AWS CLI. Terraform does not know about that new rule. To keep the two tools in sync, **let Terraform change the SSH rule first**:
 
-1. Update `operator_cidr` in `terraform.tfvars`, and set the same value as `OPERATOR_CIDR` in `infra/config.env`.
-2. `terraform apply`. This replaces only `app_ssh_operator`. Stopped instances are not changed.
+1. Update `operator_cidr` in `terraform.tfvars`, and set the same value as `OPERATOR_CIDR` in `infra/config.env`. If `app_domain` also changed, update `app_domain` in `terraform.tfvars` (and `APP_DOMAIN` in `infra/config.env`).
+2. `terraform apply`. This replaces only `app_ssh_operator` (and updates `aws_s3_bucket_cors_configuration` if `app_domain` changed). Stopped instances are not changed.
 3. `./infra/ec2/manage_instances.sh start`. It sees the CIDR is already allowed and skips the rotation.
 4. `terraform apply -refresh-only`, then read the new `app_public_ip` from `terraform output`.
 
@@ -78,7 +79,7 @@ This deletes everything in reverse dependency order. Before detaching the EBS vo
 | :--- | :--- | :--- |
 | Format | `terraform fmt -check -recursive` | Passes locally and in CI |
 | Static validation | `terraform init -backend=false && terraform validate` | Passes locally and in CI |
-| Guardrail logic (mocked provider, no AWS) | `terraform test` | Passes locally and in CI (plan mode only, so the bucket script never runs): 2-EC2 plan, single-EC2 plan, rejects a disallowed region, rejects `0.0.0.0/0` SSH, rejects a non-Learner-Lab instance type |
+| Guardrail logic (mocked provider, no AWS) | `terraform test` | Passes locally and in CI (plan mode only, so the bucket script never runs): 2-EC2 plan (including S3 CORS origin check), single-EC2 plan, rejects a disallowed region, rejects `0.0.0.0/0` SSH, rejects a non-Learner-Lab instance type, and rejects empty, wildcard, bare IPv4, `http://`, and `https://` `app_domain` values |
 | Live `plan` / `apply` in `us-east-1` | §3 | **Passed** 2026-12-16: 36 added in 89 s, then a drift plan showed `No changes` ([record](../../docs/07-verification/M2_TERRAFORM_IAC.md)) |
 | Live `destroy` with nothing left behind | §5 | **Passed** 2026-12-16: 36 destroyed in 85 s, and the audit found 0 instances, VPCs, volumes, buckets, NAT gateways or EIPs |
 | Single-EC2 fallback, live | §3 | Not run live (mocked test only) |

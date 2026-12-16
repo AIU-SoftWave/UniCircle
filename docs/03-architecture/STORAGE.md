@@ -80,6 +80,7 @@ EBS_DATA_SIZE_GB="10"
 EBS_DATA_TYPE="gp3"
 EBS_DATA_DEVICE="/dev/sdf"    # Nitro guest maps this to /dev/nvme1n1
 S3_BUCKET_NAME=""              # blank = derive unicircle-cse363-<account-id>-<region>
+APP_DOMAIN="<APP_DOMAIN>"      # bare HTTPS DNS hostname (no scheme, no *, no bare IPv4)
 ```
 
 ### 3.2 Provision the EBS volume and S3 bucket
@@ -100,8 +101,15 @@ What the script does (all idempotent — safe to re-run):
    - Default encryption: **SSE-S3 `AES256`** (with Bucket Key enabled)
    - Object ownership: `BucketOwnerEnforced` (ACLs disabled)
    - Tags: `Project=CSE363`, `ManagedBy=cli`, `Role=storage`
+   - CORS: allows only `https://${APP_DOMAIN}` for `GET` and `POST` with explicit presigned-POST headers and exposed `ETag` / `x-amz-version-id` (never `*`)
 4. Saves IDs into the gitignored `infra/state.env`:
-   `EBS_DATA_VOLUME_ID`, `EBS_DATA_AZ`, `EBS_DATA_HOST_ID`, `EBS_DATA_HOST_NAME`, `S3_BUCKET_NAME`, `S3_BUCKET_REGION`, `S3_BUCKET_ARN`.
+   `EBS_DATA_VOLUME_ID`, `EBS_DATA_AZ`, `EBS_DATA_HOST_ID`, `EBS_DATA_HOST_NAME`, `S3_BUCKET_NAME`, `S3_BUCKET_REGION`, `S3_BUCKET_ARN`, `S3_CORS_ALLOWED_ORIGIN`.
+
+To refresh **only** the S3 CORS rule later (for example, after a 4-hour Learner Lab restart if `APP_DOMAIN` changed) without touching EC2 or EBS:
+
+```bash
+./infra/storage/provision_storage.sh --cors-only
+```
 
 > **Security note:** The default bucket name includes your AWS Account ID. It is derived at runtime and only stored in gitignored `infra/state.env` and redacted evidence — never commit it to Git.
 
@@ -177,7 +185,28 @@ The same automatic mount is also verified across a full Learner Lab **stop → s
 | Versioning | `Enabled` | Overwriting a file creates a new version; old versions remain for recovery/history. |
 | Default encryption | SSE-S3 `AES256` | Encrypts every object at rest with no KMS cost. |
 | Object ownership | `BucketOwnerEnforced` | Disables ACLs entirely; bucket owner owns all objects. |
+| CORS (`CORSRules`) | Origin `https://${APP_DOMAIN}` only; methods `GET`, `POST`; explicit presigned-POST headers; exposes `ETag`, `x-amz-version-id`; `MaxAgeSeconds: 3600` | Required for direct browser presigned POST uploads and presigned GET downloads from the React UI (SRS §4.2, Issue #90). Never uses `*`. |
 | Tags | `Project=CSE363`, `ManagedBy=cli`, `Role=storage` | Clean discovery and teardown. |
+
+### 5.1 Browser CORS rule & 4-hour lab refresh (SRS §4.2, Issue #90)
+
+The React UI uploads posters, versioned rulebooks, and synthetic CVs directly from the browser to S3 via short-lived **presigned POST** policies and downloads attachments via **presigned GET** URLs. Without an S3 CORS rule, browsers block those cross-origin requests.
+
+Both provisioning paths (`infra/storage/provision_storage.sh` via `aws s3api put-bucket-cors` and `infra/terraform/modules/storage/main.tf` via `aws_s3_bucket_cors_configuration`) apply the same tight rule:
+
+- **`AllowedOrigins`:** `["https://${APP_DOMAIN}"]` — strictly HTTPS and strictly the application's DNS hostname (empty values, `*`, `http://`, and bare IPv4 addresses are rejected).
+- **`AllowedMethods`:** `["GET", "POST"]`
+- **`AllowedHeaders`:** `["Content-Type", "Content-Length", "Content-MD5", "x-amz-date", "x-amz-security-token", "x-amz-content-sha256"]`
+- **`ExposeHeaders`:** `["ETag", "x-amz-version-id"]`
+- **`MaxAgeSeconds`:** `3600`
+
+Verify the live CORS rule (redacting the bucket name if it contains an Account ID):
+
+```bash
+aws s3api get-bucket-cors --bucket "$S3_BUCKET_NAME" --region "$AWS_REGION"
+```
+
+**4-hour Learner Lab IP-refresh runbook:** If `APP_DOMAIN` points to a stable DNS name whose A-record is updated to the new `APP_PUBLIC_IP`, the CORS rule does not need to change. If `APP_DOMAIN` itself changes after a lab restart, update `APP_DOMAIN` in `infra/config.env` and run `./infra/storage/provision_storage.sh --cors-only` (or update `app_domain` in `infra/terraform/terraform.tfvars` and run `terraform apply`) before testing browser uploads.
 
 **How the App reaches S3 without keys:** The App EC2 has `LabInstanceProfile` attached. Inside the instance/container, the AWS SDK gets temporary credentials from **IMDSv2** (`http://169.254.169.254`). No `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` exists in code, `.env`, Compose, or the host filesystem.
 

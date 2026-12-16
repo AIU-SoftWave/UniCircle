@@ -164,3 +164,21 @@ variable "s3_force_destroy" {
   type        = bool
   default     = true
 }
+
+variable "app_domain" {
+  description = "Public HTTPS DNS hostname for UniCircle (e.g. unicircle.example.test). Used to restrict S3 CORS AllowedOrigins to https://<app_domain>."
+  type        = string
+
+  validation {
+    condition = (
+      length(var.app_domain) > 0 &&
+      length(var.app_domain) <= 253 &&
+      !strcontains(var.app_domain, "*") &&
+      !startswith(lower(var.app_domain), "http://") &&
+      !startswith(lower(var.app_domain), "https://") &&
+      !can(regex("^([0-9]{1,3}\\.){3}[0-9]{1,3}$", var.app_domain)) &&
+      can(regex("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$", var.app_domain))
+    )
+    error_message = "app_domain must be a bare DNS hostname (e.g. unicircle.example.test) without scheme (http:// or https://), wildcards (*), paths, or bare IPv4 addresses."
+  }
+}

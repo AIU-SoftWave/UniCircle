@@ -69,4 +69,5 @@ module "storage" {
   ebs_data_device    = var.ebs_data_device
   s3_bucket_name     = local.s3_bucket_name
   s3_force_destroy   = var.s3_force_destroy
+  app_domain         = var.app_domain
 }

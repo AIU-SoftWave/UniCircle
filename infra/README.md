@@ -19,7 +19,7 @@ This directory contains idempotent, parameterized **AWS CLI v2** scripts that pr
 | `infra/vpc/provision_vpc.sh` | Yes | Idempotently provisions `unicircle-vpc`, IGW, public/private subnets, route tables, `$0/hr` `vpce-s3`, `unicircle-sg-app` (`Name=sg-app`), and `unicircle-sg-db` (`Name=sg-db`) |
 | `infra/ec2/provision_ec2.sh` | Yes | Resolves latest Amazon Linux 2023 AMI via SSM and launches `unicircle-app-ec2` (+ `unicircle-db-ec2` in `2-ec2` mode) with boot timing |
 | `infra/ec2/manage_instances.sh` | Yes | `start` (DB first, then App, IP refresh, SSH CIDR rotation), `stop` (credit conservation), and `status` |
-| `infra/storage/provision_storage.sh` | Yes | Idempotently creates/attaches the 10 GiB encrypted `gp3` EBS data volume (`unicircle-db-data`) in the target host's AZ and creates the private versioned SSE-S3 bucket with Block Public Access ON |
+| `infra/storage/provision_storage.sh` | Yes | Idempotently creates/attaches the 10 GiB encrypted `gp3` EBS data volume (`unicircle-db-data`) in the target host's AZ and creates the private versioned SSE-S3 bucket with Block Public Access ON and origin-restricted CORS (`--cors-only` refreshes CORS alone) |
 | `infra/storage/mount_data_volume.sh` | Yes | Host-side (run as `ec2-user` on the DB-bearing host): formats the attached volume `ext4` when empty, mounts at `/mnt/db-data`, and persists UUID in `/etc/fstab` with `nofail` |
 | `infra/storage/teardown_storage.sh` | Yes | Deletes all S3 object versions + delete markers then the bucket, and detaches/deletes the EBS data volume; called by `infra/teardown.sh` |
 | `infra/caddy/Caddyfile` & `Dockerfile` | Yes | Multi-stage React/Vite + `caddy:2-alpine` reverse proxy: serves SPA, proxies `/api/*` & `/health`, blocks `/health/ready` (`404`), sets security headers, uses `{$APP_DOMAIN:localhost}` |
@@ -208,7 +208,16 @@ locally on the host or over an SSH tunnel through the operator SSH route.
 on the workstation, update `OPERATOR_CIDR` in `infra/config.env` if your public
 IP changed, and run `./infra/ec2/manage_instances.sh start`. Load the refreshed
 `APP_PUBLIC_IP` from the gitignored `infra/state.env` and reconnect SSH or update
-the demo endpoint/DNS as applicable. Run the loopback readiness check again.
+the demo endpoint/DNS as applicable. If `APP_DOMAIN` changed (for example, when
+using a temporary DNS hostname that tracks the new EC2 IP), update `APP_DOMAIN`
+in `infra/config.env` and refresh the S3 bucket CORS `AllowedOrigins` before
+testing browser uploads:
+
+```bash
+./infra/storage/provision_storage.sh --cors-only
+```
+
+Run the loopback readiness check again.
 For the default app port, create the tunnel and check it from a second terminal:
 
 ```bash
@@ -246,8 +255,9 @@ Run after Steps 1–3 (VPC and EC2 are running):
 ```
 
 - Creates/attaches a 10 GiB encrypted `gp3` volume (`unicircle-db-data`) in the same AZ as the DB-bearing host (`unicircle-db-ec2` in `2-ec2` mode; `unicircle-app-ec2` in `single-ec2` mode).
-- Creates a private S3 bucket with Block Public Access ON, Versioning ON, default SSE-S3 (`AES256`), bucket-owner enforced ownership, and `Project=CSE363`/`ManagedBy=cli` tags.
-- Is safe to re-run (reuses existing volume/bucket) and writes `EBS_DATA_VOLUME_ID`, `EBS_DATA_AZ`, `EBS_DATA_HOST_NAME`, `S3_BUCKET_NAME`, `S3_BUCKET_REGION`, `S3_BUCKET_ARN` into gitignored `infra/state.env`.
+- Creates a private S3 bucket with Block Public Access ON, Versioning ON, default SSE-S3 (`AES256`), bucket-owner enforced ownership, `Project=CSE363`/`ManagedBy=cli` tags, and a CORS rule restricted to `https://${APP_DOMAIN}` (`GET` and `POST`, explicit presigned-POST headers, `ExposeHeaders: ["ETag", "x-amz-version-id"]`, `MaxAgeSeconds: 3600`, never `*`) so browsers can upload posters/rulebooks/CVs via presigned POST and download via presigned GET (SRS §4.2, Issue #90).
+- Is safe to re-run (reuses existing volume/bucket) and writes `EBS_DATA_VOLUME_ID`, `EBS_DATA_AZ`, `EBS_DATA_HOST_NAME`, `S3_BUCKET_NAME`, `S3_BUCKET_REGION`, `S3_BUCKET_ARN`, and `S3_CORS_ALLOWED_ORIGIN` into gitignored `infra/state.env`.
+- To refresh only the CORS rule after a 4-hour lab restart (without touching EC2 or EBS), update `APP_DOMAIN` in `infra/config.env` (or pass `APP_DOMAIN=...` in the environment) and run `./infra/storage/provision_storage.sh --cors-only`.
 
 ### Step 7.2: Mount the volume at `/mnt/db-data` on the DB-bearing host
 
