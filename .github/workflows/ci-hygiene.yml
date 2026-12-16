@@ -80,3 +80,22 @@ jobs:
           else
             echo "No compose.yaml present yet; skipping Compose validation."
           fi
+
+      - name: Terraform fmt, validate & offline tests (if infra/terraform exists)
+        run: |
+          if [ ! -d "infra/terraform" ]; then
+            echo "No infra/terraform present; skipping Terraform checks."
+            exit 0
+          fi
+          TERRAFORM_VERSION="1.14.3"
+          curl --proto '=https' --tlsv1.2 -sSLo /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          curl --proto '=https' --tlsv1.2 -sSLo /tmp/terraform_SHA256SUMS "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+          (cd /tmp && grep "terraform_${TERRAFORM_VERSION}_linux_amd64.zip" terraform_SHA256SUMS | sed 's/terraform_.*\.zip/terraform.zip/' | sha256sum -c -)
+          unzip -o -q /tmp/terraform.zip -d /tmp/terraform-bin
+          export PATH="/tmp/terraform-bin:${PATH}"
+          cd infra/terraform
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          # Mocked AWS provider: checks guardrail logic only, no AWS credentials.
+          terraform test

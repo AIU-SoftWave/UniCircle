@@ -1,0 +1,32 @@
+# ==============================================================================
+# UniCircle Terraform variables template (ADR-003 / Issue #36)
+#   cp terraform.tfvars.example terraform.tfvars
+# terraform.tfvars is gitignored — NEVER commit it.
+# ==============================================================================
+
+aws_region        = "us-east-1" # us-east-1 or us-west-2 only
+availability_zone = "us-east-1a"
+
+# Existing EC2 key pair name (the .pem stays on your machine, never in Git).
+key_name = "<YOUR_EC2_KEY_PAIR_NAME>"
+
+# Your current public IPv4 as /32. Refresh after each 4-hour lab reset:
+#   echo "$(curl -fsS https://checkip.amazonaws.com)/32"
+operator_cidr = "<OPERATOR_IP>/32"
+
+# true  = 2-EC2 topology (public App t3.small + private DB t3.micro)
+# false = single-EC2 Core fallback (DB container on the App host)
+enable_private_db_ec2 = true
+
+# Set to false if Learner Lab blocks CreateVpcEndpoint.
+enable_s3_vpce = true
+
+# Optional overrides (defaults shown):
+# iam_instance_profile = "LabInstanceProfile"
+# app_instance_type    = "t3.small"
+# db_instance_type     = "t3.micro"
+# db_custom_ami_id     = ""
+# db_port              = 5432
+# ebs_data_size_gb     = 10
+# s3_bucket_name       = "" # empty = unicircle-cse363-<account-id>-<region>
+# s3_force_destroy     = true

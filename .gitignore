@@ -18,6 +18,23 @@ infra/*.raw.json
 infra/*.raw.txt
 infra/raw-outputs/
 docs/07-verification/**/*.raw.*
+
+# Terraform (ADR-003): local state & variables are never committed.
+# Commit terraform.tfvars.example and .terraform.lock.hcl only.
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
 *.pem
 *.key
 *.p12
