@@ -126,10 +126,11 @@ database, while binary file contents are stored in private Amazon S3.
 
 | Entity | Key Attributes | Relationships |
 | :--- | :--- | :--- |
-| **users** | `id (PK)`, `email (UNIQUE, synthetic)`, `role`, `created_at`, `updated_at` | A user can organize activities, register as a student, and upload attachments according to their role. Credentials/session columns are deferred to the Auth ADR. |
+| **users** | `id (PK)`, `email (UNIQUE, synthetic)`, `role`, `created_at`, `updated_at` | A user can organize activities, register as a student, and upload attachments according to their role. Credential columns per `ADR-004`: `password_hash`, `failed_login_count`, `lockout_until`, `security_stamp`. |
 | **student_families** | `id (PK)`, `organizer_id (FK → users.id)`, `name`, `category`, `created_at`, `updated_at` | One lead organizer manages multiple student families; one student family has multiple activities. A `family_managers` join table is a future extension if co-organizers are needed. |
 | **activities** | `id (PK)`, `student_family_id (FK → student_families.id)`, `organizer_id (FK → users.id)`, `title`, `starts_at`, `ends_at`, `venue`, `seat_capacity`, `status`, `created_at`, `updated_at` | Each activity belongs to one student family and one organizer. An activity can have multiple registrations and attachments. |
 | **registrations** | `id (PK)`, `activity_id (FK → activities.id)`, `student_id (FK → users.id)`, `status`, `registered_at`, `cancelled_at` | Each registration belongs to one student and one activity. A unique constraint on `(activity_id, student_id)` prevents duplicate registration records. |
+| **api_tokens** | `id (PK)`, `user_id (FK → users.id)`, `name`, `token_hash (UNIQUE)`, `created_at`, `expires_at`, `last_used_at`, `revoked_at` | Per-user personal bearer tokens for the M4 MCP server (`ADR-004`). Only the SHA-256 hash is stored; a user can hold several tokens and revoke each one separately. |
 | **attachments** | `id (PK)`, `uploaded_by (FK → users.id)`, `activity_id (FK, nullable)`, `registration_id (FK, nullable)`, `file_type`, `s3_object_key`, `s3_version_id`, `upload_status`, `original_filename`, `content_type`, `size_bytes`, `created_at`, `confirmed_at` | Each attachment records its uploader and may be associated with an activity or registration (a CV may optionally link to a registration). The binary file is stored in S3. |
 
 **Allowed values and constraints (proposed):**
@@ -254,8 +255,11 @@ route `/health` publicly for reachability checks and shall not expose
 | :--- | :--- | :---: | :--- | :--- |
 | `GET` | `/health` | No | Liveness: report that the API process is running (no database call). | `200` |
 | `GET` | `/health/ready` | No (internal only) | Readiness: report whether the API can reach the database. | `200`, `503` |
-| `POST` | `/api/auth/login` | No | Authenticate a synthetic user; exact mechanism deferred to the Auth ADR. | `200`, `401` |
-| `POST` | `/api/auth/logout` | Yes | End the current session/token. | `204`, `401` |
+| `POST` | `/api/auth/login` | No | Authenticate a synthetic user with email and password and issue the browser session cookie (`ADR-004`). Rate-limited; temporary lockout after repeated failures. | `200`, `401`, `429` |
+| `POST` | `/api/auth/logout` | Yes | End the current cookie session, or revoke the presenting bearer token. | `204`, `401` |
+| `POST` | `/api/auth/tokens` | Yes - cookie session only | Create a personal bearer token for the MCP server; the plaintext value is returned only once. | `201`, `400`, `401`, `403` |
+| `GET` | `/api/auth/tokens` | Yes - cookie session only | List the caller's tokens (metadata only, never token values). | `200`, `401`, `403` |
+| `DELETE` | `/api/auth/tokens/{tokenId}` | Yes - cookie session only | Revoke one of the caller's tokens. | `204`, `401`, `403`, `404` |
 | `GET` | `/api/users/me` | Yes | Return the authenticated user's profile and role. | `200`, `401` |
 | `GET` | `/api/student-families` | Yes | List student families for discovery and filtering. | `200`, `401` |
 | `POST` | `/api/activities` | Yes - Organizer/Admin | Create and publish an activity with its family, title, schedule, venue, and seat capacity. | `201`, `400`, `401`, `403` |
@@ -276,9 +280,9 @@ route `/health` publicly for reachability checks and shall not expose
 
 List endpoints are paginated with proposed defaults of `limit=20` and
 `offset=0`; the exact maximum page size remains configurable. All
-protected endpoints shall accept the auth mechanism selected in the
-Auth ADR; the API shall support browser sessions for the Web UI and
-per-user bearer tokens for the M4 MCP server.
+protected endpoints shall accept both mechanisms from `ADR-004`: the
+browser session cookie for the Web UI and per-user bearer tokens
+(`Authorization: Bearer <token>`) for the M4 MCP server.
 
 ### 5.1 Example Request and Response Contracts
 
@@ -389,10 +393,33 @@ permission matrix is:
 The backend shall enforce role-based access control and resource
 ownership on every protected operation.
 
-The exact authentication header and token/session mechanism is
-deferred to the Auth ADR, which is required before implementation (see
-`AGENTS.md` ADR-first policy). The API shall support browser sessions
-for the Web UI and per-user bearer tokens for the M4 MCP server.
+The authentication and authorization mechanism is defined in
+[`ADR-004`](../04-adr/ADR-004-auth.md) (`Proposed`; implementation
+waits for `Accepted`, per the `AGENTS.md` ADR-first policy):
+
+- **Passwords:** salted PBKDF2-HMAC-SHA512 hashes via ASP.NET Core
+  Identity `PasswordHasher` (210,000 iterations); plaintext passwords
+  are never stored or logged.
+- **Browser session (Web UI):** `POST /api/auth/login` issues an
+  `HttpOnly`, `Secure`, `SameSite=Strict` cookie (8-hour sliding
+  expiry, re-validated against the database every 5 minutes so role
+  changes and lockouts take effect). Mutating cookie requests carry an
+  antiforgery header. Tokens are never stored in `localStorage`.
+- **Per-user bearer tokens (M4 MCP):** opaque random tokens sent as
+  `Authorization: Bearer <token>`. They are created, listed and revoked
+  through `/api/auth/tokens` with a cookie session only, so a token
+  cannot create new tokens. Only the SHA-256 hash is stored, expiry is
+  at most 30 days, and each token can be revoked on its own. A token
+  acts with its owner's current role, so the MCP server never needs a
+  shared admin key.
+- **Authorization:** role policies (Student, Organizer/Admin) plus
+  resource-based ownership checks on `student_families.organizer_id`,
+  `registrations.student_id` and `attachments.uploaded_by` on every
+  protected operation; Admin bypasses ownership checks. Missing,
+  expired or revoked credentials return `401`; a valid user acting
+  outside their role or ownership receives `403`.
+- **Login protection:** rate limiting on `POST /api/auth/login` and a
+  15-minute lockout after 5 consecutive failures.
 
 ### 5.3 Standard Error Response
 
@@ -418,6 +445,7 @@ The API shall use appropriate HTTP status codes, including:
   `DUPLICATE_REGISTRATION` so clients can react correctly.
 - `413` — Uploaded file exceeds the permitted size.
 - `415` — Unsupported file type.
+- `429` — Too many requests (login rate limit, `ADR-004`).
 - `500` — Internal server error.
 - `503` — Service unavailable.
 
@@ -428,7 +456,7 @@ The API shall use appropriate HTTP status codes, including:
 > **Status:** Deferred until Core (`M3`) is stable and `ADR-005` is approved.
 
 Mandatory architectural constraints for any M4 MCP tools:
-1. **Per-User Bearer Token Auth:** Every tool call carries a per-user Bearer token validated against the backend identity/role model. The Core API auth design shall therefore support bearer tokens in addition to the browser session.
+1. **Per-User Bearer Token Auth:** Every tool call carries a per-user Bearer token validated against the backend identity/role model. The Core API supports this through the personal API tokens defined in `ADR-004` (SRS §5.2); `ADR-005` may narrow token scopes.
 2. **Backend HTTP API Only:** MCP server communicates solely with the HTTP API endpoints in Section 5—**zero direct database connections**.
 3. **Untrusted Input/Output Handling:** Strict schema validation on inputs; treat external/tool outputs as untrusted data to defend against prompt injection.
 
