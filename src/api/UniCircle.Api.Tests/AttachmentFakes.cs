@@ -1,5 +1,7 @@
+using System.Text;
 using UniCircle.Api.Activities;
 using UniCircle.Api.Attachments;
+using UniCircle.Api.Rosters;
 using UniCircle.Api.Storage;
 
 namespace UniCircle.Api.Tests;
@@ -11,9 +13,12 @@ internal sealed class FakeObjectStorage : IObjectStorage
 
     public sealed record DownloadCall(string Key, string? VersionId, TimeSpan ExpiresIn);
 
-    public sealed record PutCall(string Key, string ContentType);
+    public sealed record PutCall(string Key, string ContentType, byte[] Content);
 
     private readonly Dictionary<string, StoredObject> _objects = new();
+    private readonly Dictionary<string, byte[]> _bodies = new();
+
+    public string? NextPutVersionId { get; set; } = "v1";
 
     public List<UploadCall> UploadCalls { get; } = [];
 
@@ -51,10 +56,66 @@ internal sealed class FakeObjectStorage : IObjectStorage
         return Task.FromResult(url);
     }
 
-    public Task PutAsync(string key, string contentType, Stream content, CancellationToken ct)
+    public async Task PutAsync(string key, string contentType, Stream content, CancellationToken ct)
     {
-        PutCalls.Add(new PutCall(key, contentType));
-        return Task.CompletedTask;
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        _bodies[key] = bytes;
+        _objects[key] = new StoredObject(bytes.LongLength, contentType, NextPutVersionId);
+        PutCalls.Add(new PutCall(key, contentType, bytes));
+    }
+
+    public string? GetText(string key) =>
+        _bodies.TryGetValue(key, out var bytes) ? Encoding.UTF8.GetString(bytes) : null;
+}
+
+/// <summary>In-memory roster store for endpoint tests without PostgreSQL.</summary>
+internal sealed class InMemoryRosterStore : IRosterStore
+{
+    public sealed record RecordedExport(Guid Id, NewRosterExport Export);
+
+    private readonly Dictionary<Guid, ActivityInfo> _activities = new();
+    private readonly Dictionary<Guid, List<RosterAttendee>> _registrations = new();
+
+    public List<RecordedExport> Exports { get; } = [];
+
+    public void AddActivity(
+        Guid activityId, Guid studentFamilyId, Guid organizerId, string status = ActivityStatuses.Published) =>
+        _activities[activityId] = new ActivityInfo(activityId, studentFamilyId, organizerId, status);
+
+    public void AddRegistration(
+        Guid activityId, Guid registrationId, string studentEmail, DateTime registeredAtUtc, string status = "registered")
+    {
+        if (!_registrations.TryGetValue(activityId, out var list))
+        {
+            list = [];
+            _registrations[activityId] = list;
+        }
+        list.Add(new RosterAttendee(registrationId, studentEmail, registeredAtUtc, status));
+    }
+
+    public Task<ActivityInfo?> FindActivityAsync(Guid activityId, CancellationToken ct) =>
+        Task.FromResult(_activities.TryGetValue(activityId, out var value) ? value : null);
+
+    public Task<IReadOnlyList<RosterAttendee>> ListRegisteredAttendeesAsync(Guid activityId, CancellationToken ct)
+    {
+        if (!_registrations.TryGetValue(activityId, out var list))
+            return Task.FromResult<IReadOnlyList<RosterAttendee>>([]);
+
+        IReadOnlyList<RosterAttendee> registered = list
+            .Where(r => r.Status == "registered")
+            .OrderBy(r => r.RegisteredAtUtc)
+            .ThenBy(r => r.RegistrationId)
+            .ToList();
+        return Task.FromResult(registered);
+    }
+
+    public Task<Guid> RecordExportAsync(NewRosterExport export, CancellationToken ct)
+    {
+        var id = Guid.NewGuid();
+        Exports.Add(new RecordedExport(id, export));
+        return Task.FromResult(id);
     }
 }
 

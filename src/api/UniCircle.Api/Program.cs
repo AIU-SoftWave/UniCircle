@@ -8,6 +8,7 @@ using UniCircle.Api.Auth;
 using UniCircle.Api.Database;
 using UniCircle.Api.Http;
 using UniCircle.Api.Registrations;
+using UniCircle.Api.Rosters;
 using UniCircle.Api.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +26,7 @@ builder.Services.AddHostedService<DatabaseStartup>();
 builder.AddUniCircleAuth();
 builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
 builder.Services.AddSingleton<IAttachmentStore, PostgresAttachmentStore>();
+builder.Services.AddSingleton<IRosterStore, PostgresRosterStore>();
 
 builder.Services.Configure<JsonOptions>(o =>
 {
@@ -99,6 +101,7 @@ app.MapAuthEndpoints();
 app.MapActivityEndpoints();
 app.MapRegistrationEndpoints();
 app.MapAttachmentEndpoints();
+app.MapRosterEndpoints();
 
 // Migration and seeding run in DatabaseStartup (a hosted service) before the server listens.
 app.Run();
