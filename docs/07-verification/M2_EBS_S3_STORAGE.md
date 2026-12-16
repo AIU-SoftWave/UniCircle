@@ -7,7 +7,7 @@
 - **CSE363 Scope:** `R4` (EBS persistent volume), `R5` (private versioned S3), `R3` (LabRole credential proof + deny tests), `R7` (CLI automation across EC2 + S3), `R8`/`T7` (teardown) · Tests: `T3`/`T4` storage groundwork, `T7` teardown drill
 - **Overall Status:** **`Passed`** *(all storage checks executed in live AWS Academy Learner Lab `us-east-1` on `2026-12-16`; all outputs redacted)*
 
-> **Cost Hygiene Reminder:** EC2 instances are still running for subsequent Milestone B work. Stop them with `./infra/ec2/manage_instances.sh stop` after each work session; use `./infra/teardown.sh --yes` only after final grading evidence is captured.
+> **Cost Hygiene:** Both EC2 instances were stopped at `2026-12-16T15:34:24Z` with `./infra/ec2/manage_instances.sh stop` after the stop/start verification below (ephemeral public IPv4 released). Start them again with `./infra/ec2/manage_instances.sh start` when needed; use `./infra/teardown.sh --yes` only after final grading evidence is captured.
 
 ---
 
@@ -17,7 +17,7 @@
 
 | Metric / Parameter | Recorded Value | Evidence Tag | Notes |
 | :--- | :--- | :---: | :--- |
-| **Execution Date (UTC)** | `2026-12-16` (`14:29`–`14:51 UTC`) | `[measured]` | Live AWS Academy Learner Lab session |
+| **Execution Date (UTC)** | `2026-12-16` (`14:29`–`15:34 UTC`) | `[measured]` | Live AWS Academy Learner Lab session (stop/start test added at `15:28`–`15:34 UTC`) |
 | **AWS Region / AZ** | `us-east-1` / `us-east-1a` | `[measured]` | All storage in the same AZ as the DB host |
 | **Deploy Mode** | `2-ec2` | `[measured]` | App EC2 public subnet + DB EC2 private subnet |
 | **Resolved AL2023 AMI** | `ami-0b371e9137cb26847` | `[measured]` | Resolved dynamically via SSM Parameter Store |
@@ -29,6 +29,7 @@
 | **Mount** | `/mnt/db-data` · `/dev/nvme1n1` · `ext4` · `9.8G` size, `9.3G` free | `[measured]` | `df -hT` and `findmnt` verified |
 | **`/etc/fstab` entry** | `UUID=4b30cc63-97b0-492a-b2db-029f70a096e6 /mnt/db-data ext4 defaults,nofail,x-systemd.device-timeout=10 0 2` | `[measured]` | Verified with `findmnt --fstab --mountpoint /mnt/db-data` |
 | **Reboot persistence** | Probe file `unicircle-ebs-persistence-probe 2026-12-16T14:47:31Z` survived a full DB EC2 reboot | `[measured]` | SSH returned ~15s after `aws ec2 reboot-instances`; mount restored automatically |
+| **Stop/start persistence** | After `manage_instances.sh start` (`236s` start), `/mnt/db-data` was mounted automatically again (`/dev/nvme1n1`, `ext4`, UUID `4b30cc63-97b0-492a-b2db-029f70a096e6`) | `[measured]` | DB host uptime `up 3 minutes` at `2026-12-16T15:33:14Z`; ephemeral public IPv4 changed as expected; instances stopped again at `15:34:24Z` |
 | **S3 Bucket** | `unicircle-cse363-<REDACTED_ACCOUNT_ID>-us-east-1` *(name redacted)* | `[measured]` | Region `us-east-1`, created by script |
 | **Block Public Access** | All 4 settings `true` | `[measured]` | Public ACL attempt denied (`AccessDenied`, `BlockPublicAcls`) |
 | **S3 Versioning** | `Status: Enabled` | `[measured]` | Two versions observed after overwrite |
@@ -71,7 +72,7 @@
 ]
 ```
 
-### 2.2 Mount, fstab & Reboot Persistence (on `unicircle-db-ec2`)
+### 2.2 Mount, fstab, Reboot & Stop/Start Persistence (on `unicircle-db-ec2`)
 
 ```text
 $ findmnt --fstab --mountpoint /mnt/db-data
@@ -91,6 +92,24 @@ SOURCE       TARGET       FSTYPE OPTIONS
 
 $ sudo cat /mnt/db-data/lab-probe.txt
 unicircle-ebs-persistence-probe 2026-12-16T14:47:31Z
+
+# After stop -> start (manage_instances.sh start; SSH reached DB host at 2026-12-16T15:33:14Z):
+$ uptime -p
+up 3 minutes
+$ findmnt -o SOURCE,TARGET,FSTYPE,OPTIONS /mnt/db-data
+SOURCE       TARGET       FSTYPE OPTIONS
+/dev/nvme1n1 /mnt/db-data ext4   rw,relatime,seclabel
+$ df -hT /mnt/db-data
+Filesystem     Type  Size  Used Avail Use% Mounted on
+/dev/nvme1n1   ext4  9.8G   24K  9.3G   1% /mnt/db-data
+$ lsblk -f /dev/nvme1n1
+NAME    FSTYPE FSVER LABEL            UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+nvme1n1 ext4   1.0   unicircle-dbdata 4b30cc63-97b0-492a-b2db-029f70a096e6    9.2G     0% /mnt/db-data
+$ grep -F '/mnt/db-data' /etc/fstab
+UUID=4b30cc63-97b0-492a-b2db-029f70a096e6 /mnt/db-data ext4 defaults,nofail,x-systemd.device-timeout=10 0 2
+$ findmnt --fstab --mountpoint /mnt/db-data
+TARGET       SOURCE                                    FSTYPE OPTIONS
+/mnt/db-data UUID=4b30cc63-97b0-492a-b2db-029f70a096e6 ext4   defaults,nofail,x-systemd.device-timeout=10
 ```
 
 ### 2.3 S3 Bucket Settings (`get-*` API output)
@@ -250,6 +269,18 @@ OK: test volume deleted
 | **Input / Steps** | Wrote probe file to `/mnt/db-data/lab-probe.txt`, ran `aws ec2 reboot-instances --instance-ids i-0b62de2dd7f75f11c`, waited for SSH (~15s), then checked `findmnt` and `cat /mnt/db-data/lab-probe.txt`. |
 | **Expected Output** | `/mnt/db-data` is mounted automatically and the probe file still exists with the same content. |
 | **Actual Result** | Mount returned automatically via fstab; probe line `unicircle-ebs-persistence-probe 2026-12-16T14:47:31Z` was still present. |
+| **Pass / Fail** | `Pass` |
+| **Date** | `2026-12-16` |
+| **Evidence Ref** | `docs/07-verification/M2_EBS_S3_STORAGE.md` §2.2 |
+
+### Test Record: `EBS-4 — Mount Survives EC2 Stop → Start`
+
+| Field | Record |
+| :--- | :--- |
+| **Goal** | Verify R4: the EBS data mount returns automatically after a Learner Lab stop/start cycle when the ephemeral public IPv4 changes. |
+| **Input / Steps** | With both instances in `stopped` state, ran `./infra/ec2/manage_instances.sh start` (236s session start). Connected through the refreshed App public IP to the DB host via bastion at `2026-12-16T15:33:14Z`; checked `uptime -p`, `findmnt /mnt/db-data`, `df -hT`, `lsblk -f /dev/nvme1n1`, `/etc/fstab`, and `findmnt --fstab --mountpoint /mnt/db-data`; then ran `./infra/ec2/manage_instances.sh stop` (`15:34:24Z`). |
+| **Expected Output** | DB host has fresh uptime; `/mnt/db-data` is mounted automatically from `/dev/nvme1n1` with UUID `4b30cc63-97b0-492a-b2db-029f70a096e6`; fstab entry and `findmnt --fstab` check pass; volume stays attached. |
+| **Actual Result** | All matched; DB uptime `up 3 minutes`; mount, df, lsblk, fstab, and `findmnt --fstab` were correct; `describe-volumes` showed state `in-use`, attachment `attached` to `i-0b62de2dd7f75f11c` in `us-east-1a`; instances stopped again cleanly. |
 | **Pass / Fail** | `Pass` |
 | **Date** | `2026-12-16` |
 | **Evidence Ref** | `docs/07-verification/M2_EBS_S3_STORAGE.md` §2.2 |

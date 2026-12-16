@@ -165,6 +165,8 @@ findmnt /mnt/db-data && sudo cat /mnt/db-data/lab-probe.txt
 
 The mount must come back automatically and the probe file must still exist.
 
+The same automatic mount is also verified across a full Learner Lab **stop → start** cycle (when the App public IPv4 changes): run `./infra/ec2/manage_instances.sh stop` and later `./infra/ec2/manage_instances.sh start`, then check `findmnt /mnt/db-data` on the DB host. See `EBS-4` in [`M2_EBS_S3_STORAGE.md`](../07-verification/M2_EBS_S3_STORAGE.md).
+
 ---
 
 ## 5. S3 bucket configuration & access model
