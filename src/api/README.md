@@ -99,30 +99,33 @@ From the repository root (requires Docker with Compose v2):
 ```bash
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
                               # for a local demo, set in .env: SEED_SAMPLE_DATA=true,
-                              # SEED_USER_PASSWORD=<your own 12+ chars>, AUTH_COOKIE_SECURE=false
+                              # SEED_USER_PASSWORD=<your own 12+ chars>
+                              # (keep APP_DOMAIN=localhost and AUTH_COOKIE_SECURE=true behind Caddy)
 docker compose config --quiet # validate
 docker compose up --build -d
-docker compose ps             # both services should be (healthy)
+docker compose ps             # proxy, api, and db should all be (healthy)
 ```
 
-The database container publishes no port and sits on the internal `data_net` network;
-only the API is reachable, on `127.0.0.1:8080` (`APP_BIND_IP` / `APP_PORT` in `.env`). Data persists in the `db_data` named volume
-(`docker compose down` keeps it; `docker compose down -v` deletes it).
+- **Public entry point (Caddy `proxy`):** publishes `80/tcp` and `443/tcp` (`443/udp`) on `app_net` only, serves the React SPA at `https://${APP_DOMAIN}` (default `https://localhost`), reverse-proxies `/api/*` and `/health` to `api:8080`, and returns `404` on `/health/ready`. On EC2, open only `80/tcp` and `443/tcp` (plus operator `22/tcp`) on `sg-app`—never `8080` or `5432`.
+- **API (`api`):** binds to loopback `127.0.0.1:8080` (`APP_BIND_IP` / `APP_PORT`) so external clients cannot bypass Caddy; internal `/health/ready` checks remain reachable on loopback. Set `AUTH_COOKIE_SECURE=false` only if calling `http://127.0.0.1:8080` directly without Caddy.
+- **Database (`db`):** publishes no port and sits on the internal `data_net` network. Data persists in the `db_data` named volume (`docker compose down` keeps it; `docker compose down -v` deletes it).
 
 ```bash
-curl -s localhost:8080/health
-# Sign in (cookie jar keeps the session); keep the csrf_token for mutating requests.
-CSRF=$(curl -s -c jar -b jar -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+# Via Caddy HTTPS (use -k locally for Caddy's internal CA; omit -k with a public DNS cert):
+curl -ks https://localhost/health              # 200
+curl -ks -o /dev/null -w '%{http_code}\n' https://localhost/health/ready  # 404 (blocked)
+# Sign in (cookie jar keeps the __Host-unicircle-session Secure cookie); keep csrf_token for mutating requests.
+CSRF=$(curl -ks -c jar -b jar -X POST https://localhost/api/auth/login -H 'Content-Type: application/json' \
   -d "{\"email\":\"organizer1@example.test\",\"password\":\"$SEED_USER_PASSWORD\"}" | jq -r .csrf_token)
-curl -s -b jar localhost:8080/api/users/me
-curl -s -b jar localhost:8080/api/student-families
-curl -s -b jar -X POST localhost:8080/api/activities -H 'Content-Type: application/json' -H "X-CSRF-TOKEN: $CSRF" -d '{
+curl -ks -b jar https://localhost/api/users/me
+curl -ks -b jar https://localhost/api/student-families
+curl -ks -b jar -X POST https://localhost/api/activities -H 'Content-Type: application/json' -H "X-CSRF-TOKEN: $CSRF" -d '{
   "student_family_id": "00000000-0000-4000-8000-0000000000f3",
   "title": "Synthetic Hackathon Event",
   "starts_at": "2026-12-20T09:00:00Z", "ends_at": "2026-12-20T17:00:00Z",
   "venue": "Campus Hall A", "seat_capacity": 100 }'
-curl -s -b jar "localhost:8080/api/activities?family_id=00000000-0000-4000-8000-0000000000f3"
-curl -s -b jar -c jar -X POST localhost:8080/api/auth/logout -H "X-CSRF-TOKEN: $CSRF" -o /dev/null -w '%{http_code}\n'  # 204
+curl -ks -b jar "https://localhost/api/activities?family_id=00000000-0000-4000-8000-0000000000f3"
+curl -ks -b jar -c jar -X POST https://localhost/api/auth/logout -H "X-CSRF-TOKEN: $CSRF" -o /dev/null -w '%{http_code}\n'  # 204
 ```
 
 ## Tests

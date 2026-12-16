@@ -22,6 +22,7 @@ This directory contains idempotent, parameterized **AWS CLI v2** scripts that pr
 | `infra/storage/provision_storage.sh` | Yes | Idempotently creates/attaches the 10 GiB encrypted `gp3` EBS data volume (`unicircle-db-data`) in the target host's AZ and creates the private versioned SSE-S3 bucket with Block Public Access ON |
 | `infra/storage/mount_data_volume.sh` | Yes | Host-side (run as `ec2-user` on the DB-bearing host): formats the attached volume `ext4` when empty, mounts at `/mnt/db-data`, and persists UUID in `/etc/fstab` with `nofail` |
 | `infra/storage/teardown_storage.sh` | Yes | Deletes all S3 object versions + delete markers then the bucket, and detaches/deletes the EBS data volume; called by `infra/teardown.sh` |
+| `infra/caddy/Caddyfile` & `Dockerfile` | Yes | Multi-stage React/Vite + `caddy:2-alpine` reverse proxy: serves SPA, proxies `/api/*` & `/health`, blocks `/health/ready` (`404`), sets security headers, uses `{$APP_DOMAIN:localhost}` |
 | `infra/verify_milestone_b.sh` | Yes | Captures redacted Markdown AWS CLI snapshots (scrubs 12-digit Account IDs and `OPERATOR_CIDR`) |
 | `infra/terraform/` | Yes *(state/tfvars gitignored)* | **Optional** Terraform IaC ([`ADR-003`](../docs/04-adr/ADR-003-iac-strategy.md), Issue #36) codifying the same VPC/EC2/EBS/S3 topology with `ManagedBy=terraform`; complements (never replaces) these R7 CLI scripts — see [`infra/terraform/README.md`](terraform/README.md) |
 | `infra/teardown.sh` | Yes | Deletes EC2, persistent storage (S3 bucket versions + EBS data volume), VPC Endpoint, SGs (breaking circular SG references), route tables, subnets, IGW, and VPC in reverse dependency order (`T7`/`R8`) |
@@ -144,13 +145,14 @@ and restore the database onto EBS before switching to the EC2 configuration.
 
 Place a copy of `infra/scripts/ec2-bootstrap.sh` from the release branch on each
 target host's home directory. On each host, prepare an untracked file such as
-`~/.unicircle.env` with `DB_NAME`, `DB_USER`, and `DB_PASSWORD` (same values on
-both hosts for the split deployment). Use `chmod 600 ~/.unicircle.env` and
+`~/.unicircle.env` with `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `S3_BUCKET`, and
+(on the app/single host) `APP_DOMAIN` set to a public DNS name (never a
+hardcoded ephemeral EC2 public IP) so Caddy obtains a real TLS certificate
+automatically (`AUTH_COOKIE_SECURE=true`). Use `chmod 600 ~/.unicircle.env` and
 keep the normal Compose `KEY=value` syntax. `APP_PORT` defaults to `8080`.
 Pass `--env-file` on first deployment. Later runs can use `CHECKOUT/.env` if
-it exists and has mode `600` or `400`. Keep `SEED_SAMPLE_DATA=false` on EC2.
-The API is unauthenticated at this milestone. Keep access restricted and
-use only synthetic data.
+it exists and has mode `600` or `400`. Keep `SEED_SAMPLE_DATA=false` on EC2
+and use only synthetic data.
 
 Set `DEPLOY_BRANCH` to the approved deployment branch (use the Issue #25
 branch for pre-merge verification, and `main` once the changes are merged).
@@ -186,10 +188,21 @@ bash ~/ec2-bootstrap.sh --branch "$DEPLOY_BRANCH" --role app \
   --db-ip "$DB_PRIVATE_IP" --env-file ~/.unicircle.env
 ```
 
+**Public entry point & Security Group (`sg-app`, Issue #53).** The `proxy`
+service (`caddy:2-alpine`) is the only public-facing container on the App EC2
+(and single-EC2 fallback), publishing ports `80/tcp` (HTTP→HTTPS redirect and
+ACME challenge) and `443/tcp` (+ `443/udp`) on `app_net` only (never
+`data_net`). Confirm `unicircle-sg-app` allows inbound `80/tcp` and `443/tcp`
+from `0.0.0.0/0` and `22/tcp` from `OPERATOR_CIDR` only—never open `8080/tcp`
+or `5432/tcp` to the Internet. Caddy serves the built React SPA, reverse-proxies
+`/api/*` and `/health` to `api:8080`, and returns `404` for `/health/ready`.
+Verify externally via `https://${APP_DOMAIN}/health` (`200`) and
+`https://${APP_DOMAIN}/health/ready` (`404`).
+
 On the app EC2, check `curl -fsS http://127.0.0.1:8080/health/ready` (use your
-configured port if different). The API binds to loopback. For the milestone
-check, use an SSH tunnel from the workstation through the already allowed
-operator SSH route. A host reverse proxy can also use the loopback upstream.
+configured port if different). The API binds to loopback (`127.0.0.1:8080`) so
+clients cannot bypass Caddy, while internal readiness checks remain reachable
+locally on the host or over an SSH tunnel through the operator SSH route.
 
 **After a 4-hour lab session expires.** Renew the Learner Lab CLI credentials
 on the workstation, update `OPERATOR_CIDR` in `infra/config.env` if your public
