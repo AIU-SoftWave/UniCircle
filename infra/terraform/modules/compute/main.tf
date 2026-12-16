@@ -5,14 +5,16 @@
 # zero aws_iam_* resources. IMDSv2 required, T3 Unlimited disabled.
 # ==============================================================================
 
+# The App host is intentionally Internet-facing (R1 reachable endpoint). Its
+# ephemeral public IPv4 comes from the public subnet (map_public_ip_on_launch);
+# exposure is limited by unicircle-sg-app (80/443 + operator /32 SSH only).
 resource "aws_instance" "app" {
-  ami                         = var.ami_id
-  instance_type               = var.app_instance_type
-  key_name                    = var.key_name
-  subnet_id                   = var.public_subnet_id
-  vpc_security_group_ids      = [var.sg_app_id]
-  associate_public_ip_address = true
-  iam_instance_profile        = var.iam_instance_profile
+  ami                    = var.ami_id
+  instance_type          = var.app_instance_type
+  key_name               = var.key_name
+  subnet_id              = var.public_subnet_id
+  vpc_security_group_ids = [var.sg_app_id]
+  iam_instance_profile   = var.iam_instance_profile
 
   credit_specification {
     cpu_credits = "standard"

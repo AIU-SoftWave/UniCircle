@@ -10,7 +10,7 @@ This configuration describes the same topology as the AWS CLI v2 scripts that we
 | :--- | :--- | :--- |
 | `modules/network` | `infra/vpc/provision_vpc.sh` | `unicircle-vpc` (`10.0.0.0/16`), `unicircle-igw`, `unicircle-public-subnet` / `unicircle-private-subnet` (same AZ), `rtb-public` (`0.0.0.0/0 → IGW`), `rtb-private` (**local only: no IGW, no NAT**), optional `$0/hr` `vpce-s3`, `unicircle-sg-app` (`Name=sg-app`) and `unicircle-sg-db` (`Name=sg-db`) with the same SG-to-SG rules |
 | `modules/compute` | `infra/ec2/provision_ec2.sh` | `unicircle-app-ec2` (`t3.small`, public IP) and, when `enable_private_db_ec2 = true`, `unicircle-db-ec2` (`t3.micro`, no public IP). Both use `LabInstanceProfile`, IMDSv2, `cpu_credits = "standard"` and an encrypted gp3 root volume |
-| `modules/storage` | `infra/storage/provision_storage.sh` | `unicircle-db-data` (10 GiB encrypted gp3, attached at `/dev/sdf` on the host that runs the database) and the private bucket `unicircle-cse363-<account>-<region>` (Block Public Access ON, Versioning ON, SSE-S3 with bucket key, `BucketOwnerEnforced`) |
+| `modules/storage` | `infra/storage/provision_storage.sh` | `unicircle-db-data` (10 GiB encrypted gp3, attached at `/dev/sdf` on the host that runs the database) and the private bucket `unicircle-cse363-<account>-<region>` (Block Public Access ON, Versioning ON, SSE-S3 with bucket key, `BucketOwnerEnforced`, TLS-only bucket policy) |
 
 ## 1. Learner Lab guardrails built into the code
 

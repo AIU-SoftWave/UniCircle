@@ -25,7 +25,10 @@ resource "aws_volume_attachment" "data" {
   stop_instance_before_detaching = true
 }
 
-resource "aws_s3_bucket" "this" {
+# Server access logging is intentionally off: it needs a second bucket (extra
+# cost and another resource to clean up in Learner Lab). CloudTrail management
+# events cover bucket-level auditing for this course project.
+resource "aws_s3_bucket" "this" { # NOSONAR(terraform:S6258)
   bucket = var.s3_bucket_name
 
   # R8: lets `terraform destroy` remove all versions + delete markers without
@@ -72,4 +75,25 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
     }
     bucket_key_enabled = true
   }
+}
+
+# Deny any request not made over TLS (aws:SecureTransport = false).
+# Inline JSON keeps this module free of any aws_iam_* blocks.
+resource "aws_s3_bucket_policy" "tls_only" {
+  bucket = aws_s3_bucket.this.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.this.arn, "${aws_s3_bucket.this.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+
+  # Apply after Block Public Access so the policy is evaluated with BPA ON.
+  depends_on = [aws_s3_bucket_public_access_block.this]
 }
