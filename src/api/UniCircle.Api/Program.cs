@@ -6,6 +6,7 @@ using UniCircle.Api.Activities;
 using UniCircle.Api.Auth;
 using UniCircle.Api.Database;
 using UniCircle.Api.Http;
+using UniCircle.Api.Registrations;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -91,6 +92,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken ct) =>
 
 app.MapAuthEndpoints();
 app.MapActivityEndpoints();
+app.MapRegistrationEndpoints();
 
 // Migration and seeding run in DatabaseStartup (a hosted service) before the server listens.
 app.Run();
