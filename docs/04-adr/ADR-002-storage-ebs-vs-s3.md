@@ -1,10 +1,10 @@
 # ADR-002: Storage Split — EBS for Database vs S3 for Versioned Objects
 
-- **Status:** `Proposed`
-- **Date:** `2026-12-10`
+- **Status:** `Accepted`
+- **Date:** `2026-12-10` *(proposed `2026-12-10`; accepted `2026-12-16` with Issue #22 implementation)*
 - **Owner / Author:** `@Slim-Hady`
 - **Reviewers:** `@AbooSalh`, `@Omaral-Mukhtar`, `@muhammedhanii`
-- **Linked Issue / PR:** `#20`
+- **Linked Issue / PR:** `#20`, `#22`
 
 | Field | Decision Record Details |
 | :--- | :--- |
