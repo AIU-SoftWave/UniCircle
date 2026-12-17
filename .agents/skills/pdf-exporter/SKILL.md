@@ -27,6 +27,19 @@ With an explicit document title:
 .agents/skills/pdf-exporter/scripts/export_pdf.sh --title "CSE363 Final Project Report" docs/08-report/FINAL_REPORT.md
 ```
 
+With a custom stylesheet (overrides the default `report.css`, and `--compact`):
+
+```bash
+.agents/skills/pdf-exporter/scripts/export_pdf.sh --css docs/08-report/style/report.css docs/08-report/FINAL_REPORT.md
+```
+
+`--css` accepts a relative or absolute path. The script resolves it to an absolute
+path before calling pandoc, so relative `url()` references inside the stylesheet
+(for example `url("../assets/fonts/source-serif-4/SourceSerif4-Regular.ttf")`)
+resolve against the stylesheet's own directory, not the current working directory.
+Relative image paths in the Markdown still resolve against the input file's
+directory, as before.
+
 ### Default Output Location
 
 When `[output.pdf]` is omitted, the PDF is written to:

@@ -1,0 +1,70 @@
+@startuml
+' arch-report: the request and data path, for the M3 report (#65) body.
+' One idea: how a browser request reaches the API and the database, and how
+' poster files reach the private S3 bucket. The full topology stays in
+' docs/05-diagrams/architecture-final-m3.png (report appendix).
+'
+' Register (specs/m3d-design-brief.md §3): ink #16181D boxes and edges,
+' muted ink #5C6169 host boundaries and edge labels, navy #1F3A5F for the
+' request path only. Font: the shipped Archivo (docs/assets/fonts/archivo),
+' made visible to PlantUML/Java through fontconfig before rendering:
+'   mkdir -p ~/.local/share/fonts/unicircle
+'   cp docs/assets/fonts/*/*.ttf ~/.local/share/fonts/unicircle/ && fc-cache -f
+'
+' Size rule (brief §6): label pt at 110.7 mm = f x 313.8 / W, with f the font
+' px and W the canvas px at scale 1; keep W <= 44.8 x f.
+' Measured at scale 1: W = 766 px, f = 18 px -> 7.37 pt (limit 806 px).
+' `scale 1307 width` sets the PNG to 1307 px = 300 dpi at 110.7 mm and keeps
+' f / W. Strokes: 2 px -> 0.82 pt, request path 3 px -> 1.23 pt (floor 0.75).
+' Routing is polyline, not ortho: Graphviz ortho misplaces edge labels.
+' Render: bash .agents/skills/cloud-diagrams/scripts/render_png.sh docs/assets/figures/arch-report.puml
+left to right direction
+scale 1307 width
+skinparam defaultFontName Archivo
+skinparam defaultFontSize 18
+skinparam defaultFontColor #16181D
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 22
+skinparam ranksep 10
+skinparam roundCorner 0
+skinparam ArrowColor #16181D
+skinparam ArrowThickness 2
+skinparam ArrowFontSize 18
+skinparam ArrowFontColor #5C6169
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #16181D
+  BorderThickness 2
+}
+skinparam frame {
+  BackgroundColor #FFFFFF
+  BorderColor #5C6169
+  BorderThickness 2
+  FontColor #5C6169
+  FontStyle plain
+}
+
+rectangle "Browser" as user
+rectangle "Cloudflare\nDNS" as dns
+frame "App EC2\npublic subnet\nLabInstanceProfile" as app {
+  rectangle "Caddy" as caddy
+  rectangle "API" as api
+}
+frame "DB EC2\nprivate subnet\nLabInstanceProfile" as db {
+  rectangle "PostgreSQL\non EBS" as pg
+}
+rectangle "S3 gateway\nendpoint" as gw
+rectangle "Private\nS3 bucket" as s3
+
+user -[#1F3A5F,thickness=2]-> dns : looks\nup
+user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
+caddy -[#1F3A5F,thickness=3]-> api : proxies
+api -[#1F3A5F,thickness=3]-> pg : queries
+' single dash: same rank, so the S3 branch hangs below the API. Trailing
+' no-break spaces move the label off its own vertical edge.
+api -> gw : stores<U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>
+gw --> s3 : routes
+user --> s3 : uploads via\npresigned\nURL
+@enduml
