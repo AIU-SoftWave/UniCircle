@@ -13,7 +13,7 @@
 '
 ' Size rule (brief §6): label pt at 110.7 mm = f x 313.8 / W, with f the font
 ' px and W the canvas px at scale 1; keep W <= 44.8 x f.
-' Measured at scale 1: W = 766 px, f = 18 px -> 7.37 pt (limit 806 px).
+' Measured at scale 1: W = 802 px, f = 18 px -> 7.04 pt (limit 806 px).
 ' `scale 1307 width` sets the PNG to 1307 px = 300 dpi at 110.7 mm and keeps
 ' f / W. Strokes: 2 px -> 0.82 pt, request path 3 px -> 1.23 pt (floor 0.75).
 ' Routing is polyline, not ortho: Graphviz ortho misplaces edge labels.
@@ -52,7 +52,7 @@ frame "App EC2\npublic subnet\nLabInstanceProfile" as app {
   rectangle "Caddy" as caddy
   rectangle "API" as api
 }
-frame "DB EC2\nprivate subnet\nLabInstanceProfile" as db {
+frame "DB EC2\nprivate subnet\n<U+200D><U+2002><U+2002>LabInstanceProfile<U+2002><U+2002><U+200D>" as db {
   rectangle "PostgreSQL\non EBS" as pg
 }
 rectangle "S3 gateway\nendpoint" as gw
@@ -62,9 +62,10 @@ user -[#1F3A5F,thickness=2]-> dns : looks\nup
 user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
 caddy -[#1F3A5F,thickness=3]-> api : proxies
 api -[#1F3A5F,thickness=3]-> pg : queries
-' single dash: same rank, so the S3 branch hangs below the API. Trailing
-' no-break spaces move the label off its own vertical edge.
-api -> gw : stores<U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>
+' single dash: same rank, so the S3 branch hangs below the API. Leading
+' no-break spaces move the label off its own vertical edge, to the right of it,
+' away from the presigned-URL label on the left (design review, #66).
+api -> gw : <U+200D><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>stores
 gw --> s3 : routes
 user --> s3 : uploads via\npresigned\nURL
 @enduml

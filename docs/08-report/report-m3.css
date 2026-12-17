@@ -1,0 +1,263 @@
+/*
+ * report-m3.css: CSE363 M3 final report (#65), A4, WeasyPrint via pandoc.
+ * Build: .agents/skills/pdf-exporter/scripts/export_pdf.sh --css docs/08-report/report-m3.css \
+ *          --title "UniCircle on AWS: CSE363 Final Project Report" \
+ *          docs/08-report/FINAL_REPORT.md docs/08-report/FINAL_REPORT.pdf
+ *
+ * Artifact: an A4 document an examiner studies and marks (about 40 min);
+ * they must find each rubric area and every measured result with its
+ * evidence path. Concept: none (core system, quiet).
+ *
+ * Geometry (brief section 5, core-layout.md)
+ *   page        A4 210 x 297 mm
+ *   margins     head 22, foot 22, inner/left 22, outer/right 20 mm
+ *   live area   168 x 253 mm
+ *   grid        12 columns x 10.33 mm, 4 mm gutter
+ *   margin col  53.3 mm (columns 1-4, left)  + 4 mm gutter
+ *   body        110.7 mm (columns 5-12), about 62 characters at 10.5 pt
+ *   baseline    15.5 pt (5.468 mm)
+ *   One-sided layout: the margin column sits on the left on every page, so
+ *   hanging numerals, figure and table numbers and source lines hang to the
+ *   left of the text they belong to. Running head and folio sit at the
+ *   outer (right) edge.
+ *
+ * Register (brief section 3)
+ *   paper           #FFFFFF  page
+ *   ink             #16181D  body, primary rules
+ *   muted ink       #5C6169  captions, source lines, running heads, owner lines
+ *   hairline        #D8D3C8  table rules, dividers (never text)
+ *   structure       #1F3A5F  section numerals, title rule accents, links
+ *   structure tint  #EDEFF2  (unused in this file)
+ *   signal          #B5482B  defect D1 only
+ *   pass            #2F6B4F  PASS in the T1-T8 table only, always with the word
+ *   data grey       #B9B4A9  (charts only, drawn in the PNGs)
+ *
+ * Type (brief section 4): Source Serif 4 (reading), Archivo (display + label),
+ * IBM Plex Mono (numbers, code, tags). Files shipped in docs/assets/fonts/.
+ */
+
+/* ---------- fonts ---------- */
+@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-Regular.ttf"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-It.ttf"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-Semibold.ttf"); font-weight: 600; font-style: normal; }
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-Regular.ttf"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-Medium.ttf"); font-weight: 500; font-style: normal; }
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-SemiBold.ttf"); font-weight: 600; font-style: normal; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/fonts/ibm-plex-mono/IBMPlexMono-Medium.ttf"); font-weight: 500; font-style: normal; }
+
+/* ---------- page ---------- */
+@page {
+  size: A4;
+  margin: 22mm 20mm 22mm 22mm;
+  @top-right {
+    content: string(section, first-except);
+    font: 500 7.5pt/9pt "Archivo";
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #5C6169;
+    vertical-align: bottom;
+    padding-bottom: 6mm;
+  }
+  @bottom-right {
+    content: counter(page);
+    font: 500 7.5pt/9pt "Archivo";
+    letter-spacing: 0.06em;
+    color: #5C6169;
+    vertical-align: top;
+    padding-top: 6mm;
+  }
+}
+@page :first {
+  @top-right { content: none; }
+  @bottom-right { content: none; }
+}
+@page front { @top-right { content: none; } }
+
+/* ---------- base ---------- */
+html { background: #FFFFFF; }
+body {
+  font: 400 10.5pt/15.5pt "Source Serif 4";
+  color: #16181D;
+  text-align: left;
+  hyphens: manual;
+  orphans: 3;
+  widows: 3;
+  margin: 0 0 0 57.3mm;   /* margin column 53.3 mm + 4 mm gutter */
+  padding: 0;
+  width: 110.7mm;
+  max-width: none;
+  font-kerning: normal;
+}
+#title-block-header { display: none; }
+p { margin: 0 0 15.5pt; }
+a { color: #1F3A5F; text-decoration: none; }
+em { font-style: italic; }
+strong { font-weight: 600; }
+code {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  padding: 0;
+}
+.side, .side * { font-variant-numeric: tabular-nums; }
+
+/* ---------- cover ---------- */
+.cover { page: front; break-after: page; padding-top: 38mm; }
+.cover .title {
+  font: 600 44pt/46pt "Archivo";
+  letter-spacing: -0.01em;
+  margin: 0 0 9pt;
+  color: #16181D;
+}
+.cover .subtitle { font: 400 15pt/20pt "Archivo"; color: #1F3A5F; margin: 0 0 31pt; }
+.cover .finding { font: 400 12.5pt/18pt "IBM Plex Mono"; margin: 0 0 7.75pt; color: #16181D; }
+.cover .finding-src { font: 400 7.5pt/10pt "Archivo"; color: #5C6169; margin: 0 0 15.5pt; }
+.cover .rule { border: 0; border-top: 0.5pt solid #16181D; width: 110.7mm; margin: 0 0 15.5pt; }
+.cover .authors { font: 400 8.5pt/12pt "Archivo"; margin: 0 0 12pt; }
+.cover .authors div { display: inline-block; width: 49%; vertical-align: top; margin: 0 0 6pt; }
+.cover .authors b { font-weight: 600; display: block; }
+.cover .authors span { color: #5C6169; }
+.cover .ai-note { font: 400 8pt/11pt "Archivo"; color: #5C6169; margin: 0 0 15.5pt; }
+.cover .course { font: 500 8.5pt/12pt "Archivo"; margin: 0; }
+.cover .foot { font: 400 8pt/11pt "IBM Plex Mono"; color: #5C6169; margin: 46.5pt 0 0; padding-top: 7.75pt; border-top: 0.5pt solid #D8D3C8; }
+
+/* ---------- contents ---------- */
+.contents { page: front; break-after: page; }
+.contents .ctitle { font: 600 20pt/23pt "Archivo"; margin: 0 0 7.75pt; padding-bottom: 7.75pt; border-bottom: 0.5pt solid #16181D; }
+.contents .summary { font: 400 12.5pt/18pt "Source Serif 4"; margin: 0 0 31pt; }
+.contents .summary-label, .contents .list-label { font: 500 7.5pt/9pt "Archivo"; text-transform: uppercase; letter-spacing: 0.06em; color: #5C6169; margin: 0 0 7.75pt; }
+.toc { list-style: none; margin: 0; padding: 0; font: 400 10.5pt/15.5pt "Archivo"; }
+.toc li { margin: 0; padding: 3.875pt 0; border-bottom: 0.5pt solid #D8D3C8; position: relative; }
+.toc li.app { font-size: 9.5pt; }
+.toc a { color: #16181D; display: block; }
+.toc a::after { content: target-counter(attr(href), page); position: absolute; right: 0; font: 400 9pt/15.5pt "IBM Plex Mono"; color: #16181D; }
+.toc .n { display: inline-block; width: 9mm; font: 500 9pt "IBM Plex Mono"; color: #1F3A5F; }
+
+/* ---------- section openers ---------- */
+h1 {
+  font: 600 20pt/23pt "Archivo";
+  color: #16181D;
+  margin: 31pt 0 7.75pt;
+  padding: 0 0 7.75pt;
+  border-bottom: 0.5pt solid #16181D;
+  position: relative;
+  string-set: section attr(data-num) "  " content(text);
+  break-after: avoid;
+  letter-spacing: -0.005em;
+}
+h1::before {
+  content: attr(data-num);
+  position: absolute;
+  left: -57.3mm;
+  width: 53.3mm;
+  top: -3pt;
+  text-align: right;
+  font: 600 28pt/23pt "Archivo";
+  color: #1F3A5F;
+}
+h1.newpage { break-before: page; margin-top: 0; }
+h1.app::before { font-size: 20pt; top: 0; }
+.owner { font: 400 8pt/11pt "Archivo"; color: #5C6169; margin: 0 0 15.5pt; break-after: avoid; }
+.standfirst { font: 400 12.5pt/18pt "Source Serif 4"; margin: 0 0 15.5pt; break-after: avoid; }
+
+h2 {
+  font: 500 12.5pt/16pt "Archivo";
+  color: #16181D;
+  margin: 15.5pt 0 4pt;
+  break-after: avoid;
+}
+h2 + p { margin-top: 0; }
+.runin { font: 600 10.5pt/15.5pt "Archivo"; }
+.sub-owner { font: 400 8pt/11pt "Archivo"; color: #5C6169; margin: -2pt 0 6pt; break-after: avoid; }
+
+/* ---------- margin-column furniture ---------- */
+.side {
+  position: absolute;
+  left: -57.3mm;
+  top: 0;
+  width: 53.3mm;
+  text-align: right;
+}
+.side .num { display: block; font: 400 8pt/11pt "IBM Plex Mono"; color: #16181D; margin: 0 0 4pt; }
+.side .src { display: block; font: 400 7.5pt/10pt "Archivo"; color: #5C6169; }
+.side .src code { font-size: 7.5pt; }
+
+/* ---------- figures ---------- */
+figure { position: relative; margin: 31pt 0 15.5pt; padding: 0; break-inside: avoid; }
+figure .cap { font: 400 8pt/11pt "Archivo"; color: #16181D; margin: 0 0 7.75pt; }
+figure img { display: block; width: 110.7mm; height: auto; }
+figure.plate img { width: 132mm; margin-left: -57.3mm; }
+
+/* ---------- tables ---------- */
+.tcap { position: relative; font: 400 8pt/11pt "Archivo"; margin: 23.25pt 0 6pt; break-after: avoid; }
+table {
+  width: 110.7mm;
+  border-collapse: collapse;
+  font: 400 8.5pt/11.5pt "Archivo";
+  margin: 0 0 15.5pt;
+  break-inside: auto;
+}
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { box-sizing: border-box;
+  font: 500 8.5pt/11.5pt "Archivo";
+  text-align: left;
+  vertical-align: bottom;
+  border-bottom: 0.75pt solid #16181D;
+  padding: 2pt 4pt 3pt;
+}
+td { box-sizing: border-box; vertical-align: top; border-bottom: 0.5pt solid #D8D3C8; padding: 3pt 4pt; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+td code, th code { font-size: 8pt; }
+td[style*="right"], th[style*="right"] { font-family: "IBM Plex Mono"; font-variant-numeric: tabular-nums; }
+.pass { font: 500 8pt "IBM Plex Mono"; color: #2F6B4F; }
+.signal { color: #B5482B; }
+
+/* ---------- code blocks ---------- */
+pre {
+  font: 400 8pt/11.5pt "IBM Plex Mono";
+  margin: 0 0 15.5pt;
+  padding: 5pt 0;
+  border-top: 0.5pt solid #D8D3C8;
+  border-bottom: 0.5pt solid #D8D3C8;
+  white-space: pre-wrap;
+  background: none;
+  break-inside: avoid;
+}
+pre code { font-size: 8pt; }
+
+/* ---------- lists ---------- */
+ul, ol { margin: 0 0 15.5pt; padding-left: 5mm; }
+li { margin: 0; }
+ol.refs { list-style: none; padding-left: 0; font: 400 8.5pt/12pt "Archivo"; }
+ol.refs li { position: relative; margin: 0 0 6pt; }
+ol.refs .rn { position: absolute; left: -57.3mm; width: 53.3mm; text-align: right; font: 400 8pt/12pt "IBM Plex Mono"; }
+ol.refs a { overflow-wrap: anywhere; }
+
+.appendix-start { break-before: page; }
+
+/* column widths (pandoc gfm emits no colgroup) */
+.t-tests table, .t-fr table, .t-team table { table-layout: fixed; }
+.t-tests th:nth-child(1) { width: 7%; }
+.t-tests th:nth-child(2) { width: 17%; }
+.t-tests th:nth-child(3) { width: 38%; }
+.t-tests th:nth-child(4) { width: 9%; }
+.t-tests th:nth-child(5) { width: 29%; }
+.t-tests td:nth-child(5) code { overflow-wrap: normal; }
+.t-fr th:nth-child(1) { width: 17%; }
+.t-fr th:nth-child(2) { width: 30%; }
+.t-fr th:nth-child(3) { width: 53%; }
+.t-team th:nth-child(1) { width: 17%; }
+.t-team th:nth-child(2) { width: 22%; }
+.t-team th:nth-child(3) { width: 43%; }
+.t-team th:nth-child(4) { width: 18%; }
+
+/* pandoc syntax highlighting adds colours and a synthetic oblique: neutralise it
+   (comments stay muted so the command lines read first) */
+pre code span { color: #16181D !important; font-style: normal !important; font-weight: 400 !important; background: none !important; text-decoration: none !important; }
+pre code span.co { color: #5C6169 !important; }
