@@ -469,31 +469,34 @@ Mandatory architectural constraints for any M4 MCP tools:
 
 ## 7. Requirements Traceability Matrix
 
-| Req ID | CSE363 Core / Bonus | ADR Reference | Implementation Module / PR | Verification Test (`T1`–`T8`) |
-| :--- | :---: | :--- | :--- | :---: |
-| `FR-01` | `R1` | TBD | TBD | `T1` |
-| `FR-02` | `R1` | TBD | TBD | `T1` |
-| `FR-03` | `R1`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
-| `FR-04` | `R1` | TBD | TBD | `T1` |
-| `FR-05` | `R6`, `R8` | `ADR-000` (Proposed) | TBD | `T2`, `T8` |
-| `FR-06` | `R1` | TBD | TBD | `T1` |
-| `FR-07` | `R1` | TBD | TBD | `T1` |
-| `FR-08` | `R1`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
-| `FR-09` | `R3`, `R5` | `ADR-002` (Proposed) | TBD | `T4` |
-| `FR-10` | `R1`, `R5` | `ADR-002` (Proposed) | TBD | `T1`, `T4` |
-| `FR-11` | `R1` | TBD | TBD | `T1` |
-| `NFR-01` | `R1` | `ADR-001` (Proposed) | TBD | `T1`, `T6` |
-| `NFR-02` | `R2` | TBD | TBD | `T6` |
-| `NFR-03` | `R3` | TBD | TBD | `T6` |
-| `NFR-04` | `R4` | `ADR-002` (Proposed) | TBD | `T3`, `T5` |
-| `NFR-05` | `R5` | `ADR-002` (Proposed) | TBD | `T4` |
-| `NFR-06` | `R6` | `ADR-000` (Proposed) | TBD | `T2`, `T3`, `T8` |
-| `NFR-07` | `R7` | TBD | TBD | `T7` |
-| `NFR-08` | `R8` | TBD | TBD | `T2`, `T7`, `T8` |
-| `Bonus` | `M4` | `ADR-005` (Deferred) | TBD | `Bonus 1–4` |
+| Req ID | CSE363 Core / Bonus | ADR Reference | Implementation Code / Infra Paths | Automated Tests & Verification (`T1`–`T8`) |
+| :--- | :---: | :--- | :--- | :--- |
+| `FR-01` | `R1` | `ADR-000`, `ADR-004` | `src/api/UniCircle.Api/Activities/ActivityEndpoints.cs`, `src/api/UniCircle.Api/Activities/ActivityStore.cs`, `src/api/UniCircle.Api/Activities/ActivityValidation.cs`, `src/web/src/pages/CreateActivityPage.tsx` | `ActivityEndpointTests.Create_activity_enforces_family_ownership_and_allows_admin`, `ActivityValidationTests`; `T1` *(live M3 `PENDING`)* |
+| `FR-02` | `R1` | `ADR-000`, `ADR-004` | `src/api/UniCircle.Api/Activities/ActivityEndpoints.cs`, `src/api/UniCircle.Api/Activities/ActivityValidation.cs`, `src/web/src/pages/CreateActivityPage.tsx`, `src/web/src/pages/ManageActivityPage.tsx` | `ActivityEndpointTests.Patch_activity_rejects_capacity_below_registered_count`, `ActivityValidationTests`; `T1` *(live M3 `PENDING`)* |
+| `FR-03` | `R1`, `R5` | `ADR-000`, `ADR-002`, `ADR-004` | `src/api/UniCircle.Api/Attachments/AttachmentEndpoints.cs`, `src/api/UniCircle.Api/Attachments/AttachmentStore.cs`, `src/api/UniCircle.Api/Attachments/AttachmentValidation.cs`, `src/api/UniCircle.Api/Storage/S3ObjectStorage.cs`, `src/web/src/pages/ManageActivityPage.tsx` | `AttachmentEndpointTests.Activity_upload_confirm_list_and_download_flow_hides_pending_attachments`, `AttachmentEndpointTests.Reuploading_rulebook_uses_stable_key_and_records_new_s3_version`, `AttachmentRulesTests`; `T1`, `T4` *(live M3 `PENDING`)* |
+| `FR-04` | `R1` | `ADR-000`, `ADR-004` | `src/api/UniCircle.Api/Activities/ActivityEndpoints.cs`, `src/api/UniCircle.Api/Activities/ActivityStore.cs`, `src/web/src/pages/ActivitiesPage.tsx`, `src/web/src/pages/ActivityDetailPage.tsx` | `ActivityEndpointTests.List_activities_shows_only_published_to_students_and_supports_filters`, `ActivityEndpointTests.Get_activity_returns_capacity_and_hides_unknown_or_archived_from_students`; `T1` *(live M3 `PENDING`)* |
+| `FR-05` | `R6`, `R8` | `ADR-000` | `src/api/UniCircle.Api/Program.cs`, `infra/caddy/Caddyfile`, `compose.yaml` | `AuthEndpointTests.Health_is_anonymous`; `T2`, `T8` *(live M3 `PENDING`)* |
+| `FR-06` | `R1` | `ADR-000`, `ADR-004` | `src/api/UniCircle.Api/Registrations/RegistrationEndpoints.cs`, `src/api/UniCircle.Api/Registrations/RegistrationValidation.cs`, `src/web/src/pages/ActivityDetailPage.tsx`, `src/web/src/pages/MyRegistrationsPage.tsx` | `RegistrationEndpointTests.Concurrent_registrations_never_exceed_seat_capacity`, `RegistrationEndpointTests.Duplicate_registration_returns_409_DUPLICATE_REGISTRATION`, `RegistrationEndpointTests.Full_activity_returns_409_ACTIVITY_FULL`, `RegistrationEndpointTests.Reactivation_after_cancel_returns_200_with_same_registration_id`; `T1` *(live M3 `PENDING`)* |
+| `FR-07` | `R1` | `ADR-000`, `ADR-004` | `src/api/UniCircle.Api/Registrations/RegistrationEndpoints.cs`, `src/web/src/pages/MyRegistrationsPage.tsx` | `RegistrationEndpointTests.Register_then_cancel_and_list_own_registrations`, `RegistrationEndpointTests.Cross_user_cancel_is_forbidden_and_unknown_registration_is_404`; `T1` *(live M3 `PENDING`)* |
+| `FR-08` | `R1`, `R5` | `ADR-000`, `ADR-002`, `ADR-004` | `src/api/UniCircle.Api/Attachments/AttachmentEndpoints.cs`, `src/api/UniCircle.Api/Attachments/AttachmentStore.cs`, `src/api/UniCircle.Api/Storage/S3ObjectStorage.cs`, `src/web/src/pages/MyCvPage.tsx` | `AttachmentEndpointTests.Cv_upload_confirm_and_download_flow`, `AttachmentEndpointTests.Cv_upload_only_accepts_the_callers_own_registration`, `AttachmentEndpointTests.Cv_cross_user_access_is_denied`; `T1`, `T4` *(live M3 `PENDING`)* |
+| `FR-09` | `R3`, `R5` | `ADR-002`, `ADR-004` | `src/api/UniCircle.Api/Storage/S3ObjectStorage.cs`, `src/api/UniCircle.Api/Storage/IObjectStorage.cs`, `src/api/UniCircle.Api/Attachments/AttachmentEndpoints.cs`, `infra/storage/provision_storage.sh`, `infra/terraform/modules/storage/main.tf` | `AttachmentEndpointTests.Confirm_rejects_mismatched_type_and_size`, `AttachmentEndpointTests.Disallowed_content_type_returns_415`, `AttachmentEndpointTests.Oversized_uploads_return_413`; `T4` *(live M3 `PENDING`)* |
+| `FR-10` | `R1`, `R5` | `ADR-000`, `ADR-002`, `ADR-004` | `src/api/UniCircle.Api/Rosters/RosterEndpoints.cs`, `src/api/UniCircle.Api/Rosters/RosterCsvBuilder.cs`, `src/api/UniCircle.Api/Rosters/RosterStore.cs`, `src/web/src/pages/ManageActivityPage.tsx` | `RosterEndpointTests.Owner_organizer_exports_csv_excluding_cancelled_and_escaping_formulas`, `RosterEndpointTests.Admin_can_export_any_activity_including_draft_and_handles_null_version_id`, `RosterCsvBuilderTests`; `T1`, `T4` *(live M3 `PENDING`)* |
+| `FR-11` | `R1` | `ADR-000`, `ADR-004` | `src/api/UniCircle.Api/Activities/ActivityEndpoints.cs`, `src/api/UniCircle.Api/Activities/ActivityStore.cs`, `src/web/src/pages/ManageActivityPage.tsx`, `src/web/src/pages/OrganizerDashboardPage.tsx` | `ActivityEndpointTests.Patch_activity_updates_fields_and_archives_for_owner_and_admin`, `ActivityEndpointTests.Patch_activity_rejects_other_organizer_with_403_and_unknown_with_404`; `T1` *(live M3 `PENDING`)* |
+| `NFR-01` | `R1` | `ADR-000`, `ADR-001`, `ADR-006` *(pending `#55`)* | `infra/ec2/provision_ec2.sh`, `infra/ec2/manage_instances.sh`, `infra/scripts/ec2-bootstrap.sh`, `infra/caddy/Caddyfile`, `infra/terraform/modules/compute/main.tf` | `T1`, `T6` *(M2 partial: `docs/07-verification/M2_APP_EC2_DEPLOYMENT.md`; live M3 `PENDING`)* |
+| `NFR-02` | `R2` | `ADR-001`, `ADR-003` | `infra/vpc/provision_vpc.sh`, `infra/terraform/modules/network/main.tf`, `infra/compose.db-ec2.yaml`, `docs/03-architecture/VPC_NETWORKING.md` | `T6` *(M2 partial: `docs/07-verification/M2_VPC_EC2_PROVISIONING.md`; live M3 `PENDING`)* |
+| `NFR-03` | `R3` | `ADR-001`, `ADR-004` | `infra/ec2/provision_ec2.sh`, `src/api/UniCircle.Api/Auth/AuthSetup.cs`, `src/api/UniCircle.Api/Auth/AuthEndpoints.cs`, `src/api/UniCircle.Api/Auth/FamilyOwnership.cs`, `docs/03-architecture/IAM_MATRIX.md` | `AuthEndpointTests`, `FamilyOwnershipTests`, `LoginRulesTests`, `PasswordServiceTests`, `SessionValidatorTests`; `T6` *(live IAM allowed/denied `PENDING`)* |
+| `NFR-04` | `R4` | `ADR-002` | `infra/storage/provision_storage.sh`, `infra/storage/mount_data_volume.sh`, `infra/compose.ebs.yaml`, `infra/terraform/modules/storage/main.tf`, `docs/03-architecture/STORAGE.md` | `T3` *(M2: `docs/07-verification/M2_EBS_S3_STORAGE.md`; live M3 `PENDING`)*, `T5` *(`PENDING`)* |
+| `NFR-05` | `R5` | `ADR-002` | `infra/storage/provision_storage.sh`, `infra/terraform/modules/storage/main.tf`, `src/api/UniCircle.Api/Storage/S3ObjectStorage.cs`, `docs/03-architecture/STORAGE.md` | `T4` *(M2: `docs/07-verification/M2_EBS_S3_STORAGE.md`; live M3 CORS/presigned `PENDING`)* |
+| `NFR-06` | `R6` | `ADR-000` | `compose.yaml`, `infra/compose.app-ec2.yaml`, `infra/compose.db-ec2.yaml`, `infra/compose.ebs.yaml`, `src/api/Dockerfile`, `src/web/Dockerfile`, `infra/caddy/Dockerfile` | `T2` *(image improvements: `docs/07-verification/M3_DOCKER_IMAGE_IMPROVEMENTS.md`)*, `T3`, `T8` *(live M3 `PENDING`)* |
+| `NFR-07` | `R7` | `ADR-003` | `infra/vpc/provision_vpc.sh`, `infra/ec2/provision_ec2.sh`, `infra/ec2/manage_instances.sh`, `infra/storage/provision_storage.sh`, `infra/verify_milestone_b.sh`, `infra/teardown.sh` | `T7` *(M2 partial: `docs/07-verification/M2_VPC_EC2_PROVISIONING.md`, `docs/07-verification/M2_TERRAFORM_IAC.md`; final M3 `PENDING`)* |
+| `NFR-08` | `R8` | `ADR-001`, `ADR-003` | `src/api/UniCircle.Api/Program.cs`, `infra/teardown.sh`, `infra/storage/teardown_storage.sh`, `docs/06-operations/COST_ESTIMATE.md` | `T2`, `T7`, `T8` *(`PENDING` — failure/recovery drill & final teardown audit not yet executed)* |
+| `Bonus` | `M4` | `ADR-005` *(Deferred)*, `ADR-004` *(bearer tokens not yet implemented — `#70`)* | *Not yet implemented (deferred until Core M3 is complete)* | `Bonus 1–4` *(`PENDING`)* |
 
 `T1` is the end-to-end reachability/workflow test for every functional
 requirement. `T2` additionally covers the container-to-container path
 for requirements that exercise the API↔database or API↔S3 boundary.
 `T7` covers the cost/teardown CLI verification for `NFR-08`, while
-`T8` covers operational failure diagnosis and recovery.
+`T8` covers operational failure diagnosis and recovery. All automated
+xUnit tests above live under `src/api/UniCircle.Api.Tests/`; live AWS
+`T1`–`T8` cells marked `PENDING` will be linked to final M3 evidence
+once `#55` deployment and verification complete.
