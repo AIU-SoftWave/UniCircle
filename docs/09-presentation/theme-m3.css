@@ -291,6 +291,7 @@ section.research td {
 }
 
 section.backup img {
+  box-sizing: border-box;
   border: 0.75pt solid #d8d3c8;
 }
 

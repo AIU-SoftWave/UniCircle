@@ -223,15 +223,13 @@ Hand-off: "Yomna, the containers."
 ---
 
 <!-- _class: number -->
-<!-- _footer: "Source: M3_DOCKER_IMAGE_IMPROVEMENTS.md; M3_T2_CONTAINER_COOPERATION.md" -->
+<!-- _footer: "Source: M3_DOCKER_IMAGE_IMPROVEMENTS.md" -->
 
 # The image drops from 1.33 GB to <span class="nb">189 MB</span> and stops running as root
 
 <p class="display-number">189<span class="unit">&#8239;MB</span></p>
 
 <p class="context">from 1.33 GB, about 86% smaller; the runtime user is uid 1654(app), not root</p>
-
-<p class="context">T2: three containers healthy; api reaches db on private 5432</p>
 
 <!--
 Owner: Yomna Elmenawy (@yomnaElmenawy) · target 50 s
@@ -289,8 +287,8 @@ Hand-off: "What it costs."
 
 <!--
 Owner: Mohamed Hany (@muhammedhanii) · target 45 s
-Say: "The bars show the project scenario: $5.37 in total, 53.7% of the $10 budget. The largest line is the two 8 GiB root EBS volumes at $1.92, then the app host at $1.25. Running 24x7 would be $28.58 a month. Unit prices come from sources S1-S7; the totals are estimates."
-Numbers: $1.92 largest line [estimated], $5.37 [estimated], 53.7% [estimated], $28.58/month for 24x7 [estimated]. Source: docs/06-operations/COST_ESTIMATE.md §6.2.
+Say: "The bars show the project scenario in USD across 15 sessions plus 1.5 months of storage retention: $5.37 in total, 53.7% of the $10 budget. The largest line is the two 8 GiB root EBS volumes at $1.92, then the app host at $1.25. Running 24x7 would be $28.58 a month. Unit prices come from sources S1-S7; the totals are estimates."
+Numbers: USD, 15 sessions + 1.5 months retention; $1.92 largest line [estimated], $5.37 [estimated], 53.7% [estimated], $28.58/month for 24x7 [estimated]. Source: docs/06-operations/COST_ESTIMATE.md §6.2.
 Hand-off: "What we learned."
 -->
 
@@ -335,7 +333,7 @@ Hand-off: none; stop and invite questions. The backup slides 17-18 are next if t
 ---
 
 <!-- _class: backup -->
-<!-- _footer: "Source: docs/07-verification/evidence/m3/56/t1-04-registered.png" -->
+<!-- _footer: "Source: docs/07-verification/evidence/m3/56/t1-05-my-registrations.png" -->
 
 # The student's registration is confirmed in the app
 
@@ -343,8 +341,8 @@ Hand-off: none; stop and invite questions. The backup slides 17-18 are next if t
 
 <!--
 Owner: Sondous Adel (@Sondous-Adel) · backup, target 0 s
-Use only when the live student workflow fails. The screenshot is cropped from docs/07-verification/evidence/m3/56/t1-04-registered.png.
-Source: docs/07-verification/evidence/m3/56/t1-04-registered.png. Hand-off: return to slide 4 when the app is back.
+Use only when the live student workflow fails. The screenshot is cropped to the My Registrations card from docs/07-verification/evidence/m3/56/t1-05-my-registrations.png.
+Source: docs/07-verification/evidence/m3/56/t1-05-my-registrations.png. Hand-off: return to slide 4 when the app is back.
 -->
 
 ---
@@ -358,6 +356,6 @@ Source: docs/07-verification/evidence/m3/56/t1-04-registered.png. Hand-off: retu
 
 <!--
 Owner: Sondous Adel (@Sondous-Adel) · backup, target 0 s
-Use only when the live organizer workflow fails. The screenshot is cropped from docs/07-verification/evidence/m3/64/shots/05_roster_exported.png.
+Use only when the live organizer workflow fails. The screenshot is cropped to the Attendee Roster Export (CSV) card from docs/07-verification/evidence/m3/64/shots/05_roster_exported.png (activity: Synthetic M3 Fresh-Clone Workshop; export ID: 0a12d330-80a1-480b-a3ea-247eb2d9dffb).
 Source: docs/07-verification/evidence/m3/64/shots/05_roster_exported.png. Hand-off: return to slide 4 when the app is back.
 -->

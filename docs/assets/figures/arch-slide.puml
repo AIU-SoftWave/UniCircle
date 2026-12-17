@@ -1,20 +1,27 @@
 @startuml
 ' arch-slide: the same request and data path, redrawn for the M3 deck (#66).
 ' Redrawn, not scaled: one-line box labels, shorter host titles, 9 boxes
-' (7 nodes + 2 host frames), so it fits under a slide title at 18 pt or more.
+' (7 nodes + 2 host boundaries), so it fits under a slide title at 18 pt or more.
 '
 ' Register (specs/m3d-design-brief.md §3): ink #16181D boxes and edges,
 ' muted ink #5C6169 host boundaries and edge labels, navy #1F3A5F for the
 ' request path only. Font: the shipped Archivo, registered with fontconfig
 ' (see arch-report.puml).
 '
+' Layout (top to bottom, two rows): Browser, S3 and S3 GW on the top row;
+' DNS beside the Browser; the two hosts below. S3 GW sits directly above the
+' DB host, so its edge is a short vertical with the label beside it, and the
+' API -> S3 edge stays separate. Host titles are centred (rectangle, not
+' frame) so the request edge into Caddy never crosses a host title. The
+' leading en space (U+2002) on the three vertical/diagonal edge labels keeps
+' a visible gap between each label and its own line.
+'
 ' Size rule (brief §7): label pt at 300.7 mm = f x 852.4 / W; keep W <= 47 x f.
-' Measured at scale 1: W = 1120 px, f = 24 px -> 18.3 pt (limit 1128 px).
+' Measured at scale 1: W = 1084 px, f = 24 px -> 18.9 pt (limit 1128 px).
 ' `scale 3551 width` sets the PNG to 3551 px = 300 dpi at 300.7 mm (height
-' 107 mm). Strokes: 2 px -> 1.62 pt, request path 3 px -> 2.43 pt (floor 1.5).
+' 81 mm). Strokes: 2 px -> 1.62 pt, request path 3 px -> 2.43 pt (floor 1.5).
 ' Routing is polyline, not ortho: Graphviz ortho misplaces edge labels.
 ' Render: bash .agents/skills/cloud-diagrams/scripts/render_png.sh docs/assets/figures/arch-slide.puml
-left to right direction
 scale 3551 width
 skinparam defaultFontName Archivo
 skinparam defaultFontSize 24
@@ -22,8 +29,8 @@ skinparam defaultFontColor #16181D
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam linetype polyline
-skinparam nodesep 24
-skinparam ranksep 10
+skinparam nodesep 60
+skinparam ranksep 30
 skinparam roundCorner 0
 skinparam ArrowColor #16181D
 skinparam ArrowThickness 2
@@ -34,32 +41,31 @@ skinparam rectangle {
   BorderColor #16181D
   BorderThickness 2
 }
-skinparam frame {
-  BackgroundColor #FFFFFF
+skinparam rectangle<<host>> {
   BorderColor #5C6169
-  BorderThickness 2
   FontColor #5C6169
   FontStyle plain
 }
+hide stereotype
 rectangle "Browser" as user
+rectangle "S3" as s3
+rectangle "S3 GW" as gw
 rectangle "DNS" as dns
-frame "App EC2, public\nLabInstanceProfile" as app {
+rectangle "App EC2, public\nLabInstanceProfile" <<host>> as app {
   rectangle "Caddy" as caddy
   rectangle "API" as api
 }
-frame "DB EC2, private" as db {
+rectangle "DB EC2, private" <<host>> as db {
   rectangle "PostgreSQL\non EBS" as pg
 }
-rectangle "S3 GW" as gw
-rectangle "S3" as s3
-user -[#1F3A5F,thickness=2]-> dns : looks\nup
-user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
-caddy -[#1F3A5F,thickness=3]-> api : proxies
-api -[#1F3A5F,thickness=3]-> pg : queries
+dns <-[#1F3A5F,thickness=2] user : looks up
+user -[#1F3A5F,thickness=3]-> caddy :  sends HTTPS
+caddy -[#1F3A5F,thickness=3]> api : proxies
+api -[#1F3A5F,thickness=3]> pg : queries
+user -> s3 : uploads via presigned URL
 ' The API runs on the public host, so it reaches S3 through the IGW;
 ' only the private DB host uses the S3 gateway endpoint.
-api -> s3 : presigns / stores
-db -> gw : dnf / backups
-gw --> s3 : routes
-user -down-> s3 : uploads via\npresigned URL
+s3 <-- api :  presigns / stores
+gw <-- db :  dnf / backups
+s3 <- gw : routes
 @enduml

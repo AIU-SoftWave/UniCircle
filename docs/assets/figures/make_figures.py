@@ -187,13 +187,16 @@ def _bar_panel(
 
 def cost_figure(*, slide: bool) -> plt.Figure:
     width = SLIDE_WIDTH_IN if slide else REPORT_WIDTH_IN
-    height = 4.2 if slide else 2.6
+    # The slide variant is shorter and has no x-axis label, so the chart ends
+    # above the deck's footer line: the slide subtitle states the scenario and
+    # every bar is directly labelled; the axis wording is in the speaker notes.
+    height = 3.5 if slide else 2.6
     fig = _bar_panel(
         COST_ROWS,
         width_in=width,
         height_in=height,
         slide=slide,
-        xlabel="USD, 15 sessions + 1.5 months retention",
+        xlabel="" if slide else "USD, 15 sessions + 1.5 months retention",
         value_fmt=lambda v: f"${v:,.4f}" if 0 < v < 0.01 else f"${v:,.2f}",
         xmax=2.25,
         ticks=[0.0, 0.5, 1.0, 1.5, 2.0],
