@@ -1,0 +1,172 @@
+# Issue #60 (T7 / R7) — AWS CLI v2 Version, t7_cli_demo.sh --dry-run, Live (6 Ops) & --health (7 Ops) (Redacted)
+# Captured: 2026-12-17T07:02:01Z — 2026-12-17T07:17:57Z (AWS Academy Learner Lab us-east-1)
+# Redactions: 12-digit account ID -> <AWS_ACCOUNT_ID>.
+
+=== 0. AWS CLI Version ===
+$ aws --version
+aws-cli/2.43.2 Python/3.14.10 Linux/6.18.58.1-microsoft-standard-WSL2 exe/x86_64.ubuntu.26
+
+=== 1. ./infra/ops/t7_cli_demo.sh --dry-run (No AWS Calls) ===
+[2026-12-17T07:17:39Z]
+T7 CLI demo plan (region=us-east-1, Project=CSE363) — no AWS calls made.
+
+  [EC2] aws ec2 describe-instances --region "us-east-1" \
+          --filters Name=tag:Project,Values=CSE363 \
+                    Name=instance-state-name,Values=pending,running,stopping,stopped \
+          --query 'Reservations[].Instances[].{Name:Tags[?Key==`Name`]|[0].Value,InstanceId:InstanceId,State:State.Name,Type:InstanceType,AZ:Placement.AvailabilityZone}' \
+          --output table
+
+  [EBS] aws ec2 describe-volumes --region "us-east-1" \
+          --filters Name=tag:Project,Values=CSE363 \
+          --query 'Volumes[].{VolumeId:VolumeId,Size:Size,Type:VolumeType,State:State,AZ:AvailabilityZone,Instance:Attachments[0].InstanceId}' \
+          --output table
+
+  [EBS] aws ec2 create-tags --region "us-east-1" \
+          --resources <data-volume-id> \
+          --tags Key=LastVerified,Value=<UTC-date>
+
+  [S3]  aws s3api get-bucket-versioning --region "us-east-1" --bucket <app-bucket>
+  [S3]  aws s3api get-public-access-block --region "us-east-1" --bucket <app-bucket>
+  [S3]  aws s3api list-object-versions --region "us-east-1" --bucket <app-bucket> --max-items 5
+
+  [EC2] aws ec2 describe-instance-status --region "us-east-1" --include-all-instances \
+          --instance-ids <project-instance-ids>   # only with --health
+
+Planned coverage: 6 operations across EC2, EBS and S3 (7 with --health).
+
+=== 2. bash infra/ops/t7_cli_demo.sh (Live Run — 6 Operations Across EC2, EBS, S3) ===
+[2026-12-17T07:02:05Z] Operation 1/6 [EC2 describe-instances] Project=CSE363 instances:
+-----------------------------------------------------------------------------------
+|                                DescribeInstances                                |
++------------+-----------------------+---------------------+----------+-----------+
+|     AZ     |      InstanceId       |        Name         |  State   |   Type    |
++------------+-----------------------+---------------------+----------+-----------+
+|  us-east-1a|  i-06521d3f265c044db  |  unicircle-app-ec2  |  running |  t3.small |
+|  us-east-1a|  i-09e81f11115a89f80  |  unicircle-db-ec2   |  running |  t3.micro |
++------------+-----------------------+---------------------+----------+-----------+
+[2026-12-17T07:02:07Z] Operation 2/6 [EBS describe-volumes] Project=CSE363 volumes:
+------------------------------------------------------------------------------------------
+|                                     DescribeVolumes                                    |
++------------+-----------------------+-------+---------+-------+-------------------------+
+|     AZ     |       Instance        | Size  |  State  | Type  |        VolumeId         |
++------------+-----------------------+-------+---------+-------+-------------------------+
+|  us-east-1a|  i-06521d3f265c044db  |  8    |  in-use |  gp3  |  vol-01280f09b6b4b676a  |
+|  us-east-1a|  i-09e81f11115a89f80  |  8    |  in-use |  gp3  |  vol-0464a0f5ab491978a  |
+|  us-east-1a|  i-09e81f11115a89f80  |  10   |  in-use |  gp3  |  vol-0f848abcb678c666c  |
++------------+-----------------------+-------+---------+-------+-------------------------+
+[2026-12-17T07:02:10Z] Operation 3/6 [EBS create-tags] LastVerified=2026-12-17 on vol-0f848abcb678c666c...
+[2026-12-17T07:02:12Z] Tagged vol-0f848abcb678c666c with LastVerified=2026-12-17.
+[2026-12-17T07:02:13Z] Using S3 bucket unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1.
+[2026-12-17T07:02:13Z] Operation 4/6 [S3 get-bucket-versioning]:
+{
+    "Status": "Enabled",
+    "MFADelete": null
+}
+[2026-12-17T07:02:15Z] Operation 5/6 [S3 get-public-access-block]:
+{
+    "BlockPublicAcls": true,
+    "IgnorePublicAcls": true,
+    "BlockPublicPolicy": true,
+    "RestrictPublicBuckets": true
+}
+[2026-12-17T07:02:16Z] Operation 6/6 [S3 list-object-versions --max-items 5]:
+{
+    "Versions": [
+        {
+            "Key": "activities/96c9ecf1-1458-4fa5-a700-ec4d5dfef939/rulebooks/rulebook.pdf",
+            "VersionId": "S3FzOh5H8dbujSSvHB4OamvtICKkdLzv",
+            "IsLatest": true,
+            "Size": 630
+        },
+        {
+            "Key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+            "VersionId": "mPtPJhL8qV3LH345P5Xl..issVENU5Ix",
+            "IsLatest": true,
+            "Size": 642
+        },
+        {
+            "Key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+            "VersionId": "FQ.TRTX3HJeipW1KjvseEaMUfTICvWpM",
+            "IsLatest": false,
+            "Size": 630
+        }
+    ],
+    "DeleteMarkers": null
+}
+[2026-12-17T07:02:18Z] [measured] Executed 6 AWS CLI operations across EC2, EBS, S3 (Project=CSE363, region=us-east-1).
+[2026-12-17T07:02:18Z] T7 demo complete. Copy the redacted output above into the T7 verification record.
+
+=== 3. ./infra/ops/t7_cli_demo.sh --health (Live Run — 7 Operations, After Fixing --instance-ids Filter) ===
+# Note: Initial --health run at 07:02:34Z caught an AWS API error:
+#   "An error occurred (InvalidParameterValue) when calling the DescribeInstanceStatus operation: The filter 'tag:Project' is invalid"
+# Fixed t7_cli_demo.sh to pass --instance-ids "${INSTANCE_IDS_ARR[@]}" (already filtered by tag:Project=CSE363).
+
+[2026-12-17T07:17:43Z] Operation 1/6 [EC2 describe-instances] Project=CSE363 instances:
+-----------------------------------------------------------------------------------
+|                                DescribeInstances                                |
++------------+-----------------------+---------------------+----------+-----------+
+|     AZ     |      InstanceId       |        Name         |  State   |   Type    |
++------------+-----------------------+---------------------+----------+-----------+
+|  us-east-1a|  i-06521d3f265c044db  |  unicircle-app-ec2  |  running |  t3.small |
+|  us-east-1a|  i-09e81f11115a89f80  |  unicircle-db-ec2   |  running |  t3.micro |
++------------+-----------------------+---------------------+----------+-----------+
+[2026-12-17T07:17:44Z] Operation 2/6 [EBS describe-volumes] Project=CSE363 volumes:
+------------------------------------------------------------------------------------------
+|                                     DescribeVolumes                                    |
++------------+-----------------------+-------+---------+-------+-------------------------+
+|     AZ     |       Instance        | Size  |  State  | Type  |        VolumeId         |
++------------+-----------------------+-------+---------+-------+-------------------------+
+|  us-east-1a|  i-06521d3f265c044db  |  8    |  in-use |  gp3  |  vol-01280f09b6b4b676a  |
+|  us-east-1a|  i-09e81f11115a89f80  |  8    |  in-use |  gp3  |  vol-0464a0f5ab491978a  |
+|  us-east-1a|  i-09e81f11115a89f80  |  10   |  in-use |  gp3  |  vol-0f848abcb678c666c  |
++------------+-----------------------+-------+---------+-------+-------------------------+
+[2026-12-17T07:17:48Z] Operation 3/6 [EBS create-tags] LastVerified=2026-12-17 on vol-0f848abcb678c666c...
+[2026-12-17T07:17:50Z] Tagged vol-0f848abcb678c666c with LastVerified=2026-12-17.
+[2026-12-17T07:17:51Z] Using S3 bucket unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1.
+[2026-12-17T07:17:51Z] Operation 4/6 [S3 get-bucket-versioning]:
+{
+    "Status": "Enabled",
+    "MFADelete": null
+}
+[2026-12-17T07:17:52Z] Operation 5/6 [S3 get-public-access-block]:
+{
+    "BlockPublicAcls": true,
+    "IgnorePublicAcls": true,
+    "BlockPublicPolicy": true,
+    "RestrictPublicBuckets": true
+}
+[2026-12-17T07:17:54Z] Operation 6/6 [S3 list-object-versions --max-items 5]:
+{
+    "Versions": [
+        {
+            "Key": "activities/96c9ecf1-1458-4fa5-a700-ec4d5dfef939/rulebooks/rulebook.pdf",
+            "VersionId": "S3FzOh5H8dbujSSvHB4OamvtICKkdLzv",
+            "IsLatest": true,
+            "Size": 630
+        },
+        {
+            "Key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+            "VersionId": "mPtPJhL8qV3LH345P5Xl..issVENU5Ix",
+            "IsLatest": true,
+            "Size": 642
+        },
+        {
+            "Key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+            "VersionId": "FQ.TRTX3HJeipW1KjvseEaMUfTICvWpM",
+            "IsLatest": false,
+            "Size": 630
+        }
+    ],
+    "DeleteMarkers": null
+}
+[2026-12-17T07:17:55Z] Operation 7/7 [EC2 describe-instance-status --include-all-instances]:
+------------------------------------------------------------------------------------
+|                              DescribeInstanceStatus                              |
++------------+-----------------------+-----------------+----------+----------------+
+|     AZ     |      InstanceId       | InstanceStatus  |  State   | SystemStatus   |
++------------+-----------------------+-----------------+----------+----------------+
+|  us-east-1a|  i-09e81f11115a89f80  |  ok             |  running |  ok            |
+|  us-east-1a|  i-06521d3f265c044db  |  ok             |  running |  ok            |
++------------+-----------------------+-----------------+----------+----------------+
+[2026-12-17T07:17:57Z] [measured] Executed 7 AWS CLI operations across EC2, EBS, S3 (Project=CSE363, region=us-east-1).
+[2026-12-17T07:17:57Z] T7 demo complete. Copy the redacted output above into the T7 verification record.
