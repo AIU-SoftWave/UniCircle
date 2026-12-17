@@ -9,14 +9,14 @@
 
 | Test ID | CSE363 Scope / Requirement | Test Title | Status (`Pending / Pass / Fail`) | Last Run Date | Executed By | Evidence Reference |
 | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| **T1** | `R1` | Reachability: deployed EC2 application reached and a workflow completed | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T2** | `R6` | Container Cooperation: Compose services communicate; status, logs and health shown | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T3** | `R4`, `R6` | Persistence: data survives container recreation (`restart` / `down` + `up` without `-v`) | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T4** | `R5` | Storage Protection: S3 version history and controlled access (presigned URL / role) | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T5** | `R4` | Recovery: EBS snapshot restored to a new volume and data integrity verified | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T6** | `R2`, `R3` | Security: network boundary (1 allowed / 2 blocked paths) and IAM permission evidence | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T7** | `R7` | Automation: AWS CLI v2 operations and a reusable script (3+ ops / 2+ services) | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
-| **T8** | `R8` | Operational Failure: diagnose a stopped/unhealthy container and restore service | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **T1** | `R1` | Reachability: deployed EC2 application reached and a workflow completed | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T1_REACHABILITY.md`](./M3_T1_REACHABILITY.md) |
+| **T2** | `R6` | Container Cooperation: Compose services communicate; status, logs and health shown | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T2_CONTAINER_COOPERATION.md`](./M3_T2_CONTAINER_COOPERATION.md) |
+| **T3** | `R4`, `R6` | Persistence: data survives container recreation (`restart` / `down` + `up` without `-v`) | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T3_PERSISTENCE.md`](./M3_T3_PERSISTENCE.md) |
+| **T4** | `R5` | Storage Protection: S3 version history and controlled access (presigned URL / role) | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T4_STORAGE_PROTECTION.md`](./M3_T4_STORAGE_PROTECTION.md) |
+| **T5** | `R4` | Recovery: EBS snapshot restored to a new volume and data integrity verified | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T5_EBS_SNAPSHOT_RESTORE.md`](./M3_T5_EBS_SNAPSHOT_RESTORE.md) |
+| **T6** | `R2`, `R3` | Security: network boundary (1 allowed / 2 blocked paths) and IAM permission evidence | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T6_SECURITY_BOUNDARY_IAM.md`](./M3_T6_SECURITY_BOUNDARY_IAM.md) |
+| **T7** | `R7` | Automation: AWS CLI v2 operations and a reusable script (3+ ops / 2+ services) | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T7_AWS_CLI_AUTOMATION.md`](./M3_T7_AWS_CLI_AUTOMATION.md) |
+| **T8** | `R8` | Operational Failure: diagnose a stopped/unhealthy container and restore service | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T8_FAILURE_RECOVERY.md`](./M3_T8_FAILURE_RECOVERY.md) |
 | **Bonus 1–4** | *Bonus (Optional)* | Remote MCP transport/boundary, per-user auth, agent workflow, live client proof | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
 
 > These test definitions follow the official `CSE363_Cloud_Computing_Project_Updated.pdf` §8. Schedule teardown/cost evidence under `R8` using `T7` CLI output; `T8` is the operational-failure/recovery test, not the teardown test.
