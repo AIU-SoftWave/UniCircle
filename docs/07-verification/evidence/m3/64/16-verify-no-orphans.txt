@@ -1,0 +1,17 @@
+Orphan audit — Project=CSE363, region=us-east-1, mode=allow-running
+
+| Resource                   | Count | IDs (redacted) |
+| EC2 instances              |     2 | i-064f25d6300fcb4eb i-07c5e57cd160e06a7 |
+| EBS volumes                |     3 | vol-03490cbb58b822b89 vol-06cad77e0db2bb4b9 vol-04ebd188fb16e9484 |
+| EBS snapshots (self)       |     0 | <none> |
+| Elastic IPs                |     0 | <none> |
+| Network interfaces         |     0 | <none> |
+| VPC                        |     1 | vpc-0efc65eb3bb7f4621 |
+| S3 buckets                 |     1 | unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1 |
+| VPC endpoints              |     1 | vpce-000c3cd4ab8b5bc85 |
+| T5 restore volumes         |     0 | <none> |
+| T5 snapshots               |     0 | <none> |
+
+Ignored 7 non-CSE363 resource(s) in us-east-1 (count only; no names or IDs printed).
+Allow-running mode: live instances, data volume, bucket and VPC are expected; only T5 leftovers and Elastic IPs count as orphans.
+RESULT: PASS — no orphaned CSE363 resources remain in us-east-1.

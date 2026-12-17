@@ -1,0 +1,15 @@
+Fresh-clone smoke checks (2026-12-17, live 2-EC2 stack)
+All requests used: curl --resolve "$APP_DOMAIN:443:$APP_PUBLIC_IP" (local stub resolver held NXDOMAIN)
+
+GET https://<APP_DOMAIN>/health
+  -> HTTP 200 {"status":"ok"}
+
+GET https://<APP_DOMAIN>/health/ready  (through Caddy)
+  -> HTTP 404 (readiness blocked publicly)
+
+GET http://<APP_DOMAIN>/health
+  -> HTTP 308 Permanent Redirect -> https://<APP_DOMAIN>/health
+
+POST https://<APP_DOMAIN>/api/auth/login  (student1@example.test, synthetic seed user)
+  -> HTTP 200; response user.email=student1@example.test, user.role=student
+  (session cookie and csrf_token deliberately redacted from this record)

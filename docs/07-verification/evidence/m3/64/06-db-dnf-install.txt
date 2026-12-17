@@ -1,0 +1,13 @@
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+  perl-lib-0.65-477.amzn2023.0.11.x86_64                                        
+  pigz-2.5-1.amzn2023.0.4.x86_64                                                
+  runc-1.4.4-1.amzn2023.0.1.x86_64                                              
+
+Complete!
+Docker version 25.0.14, build 0bab007
+git version 2.50.1

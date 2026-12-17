@@ -1,0 +1,2 @@
+[2026-12-17T08:02:20Z] Found Cloudflare zone <CF_ZONE_NAME>.
+DRY RUN (zone <CF_ZONE_NAME>): CREATE A record <APP_DOMAIN> -> <APP_PUBLIC_IP> (TTL 60, proxied=false). No changes sent to Cloudflare.

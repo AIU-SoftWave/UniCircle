@@ -1,0 +1,4 @@
+[2026-12-17T08:02:22Z] Found Cloudflare zone <CF_ZONE_NAME>.
+[2026-12-17T08:02:24Z] Created DNS-only A record <APP_DOMAIN> -> <EC2_APP_PUBLIC_IP> (TTL 60, proxied=false) in zone <CF_ZONE_NAME>.
+[2026-12-17T08:02:24Z] Waiting up to 180s for <APP_DOMAIN> to resolve to <EC2_APP_PUBLIC_IP>...
+ERROR: Cloudflare A record was updated, but <APP_DOMAIN> did not resolve to the new IP within 180s (resolved: ). Re-run with --wait after DNS propagates.

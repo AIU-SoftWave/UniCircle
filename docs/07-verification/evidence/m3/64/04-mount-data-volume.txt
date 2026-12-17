@@ -1,0 +1,27 @@
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+[2026-12-17T08:00:59Z] Resolved vol-06cad77e0db2bb4b9 to block device /dev/nvme1n1
+[2026-12-17T08:00:59Z] No filesystem found on /dev/nvme1n1; formatting as ext4 with 16-char label unicircle-dbdata...
+Creating filesystem with 2621440 4k blocks and 655360 inodes
+Filesystem UUID: 42e59fcd-49e8-4f47-b0cf-67cc6a212c17
+Superblock backups stored on blocks: 
+	32768, 98304, 163840, 229376, 294912, 819200, 884736, 1605632
+
+Allocating group tables:  0/80     done                            
+Writing inode tables:  0/80     done                            
+mke2fs 1.46.5 (30-Dec-2021)
+Creating journal (16384 blocks): done
+Writing superblocks and filesystem accounting information:  0/80     done
+
+[2026-12-17T08:00:59Z] Adding persistent /etc/fstab entry: UUID=42e59fcd-49e8-4f47-b0cf-67cc6a212c17 /mnt/db-data ext4 defaults,nofail,x-systemd.device-timeout=10 0 2
+[2026-12-17T08:01:00Z] Mounting /mnt/db-data...
+[2026-12-17T08:01:00Z] Mount verified. Volume vol-06cad77e0db2bb4b9 (UUID 42e59fcd-49e8-4f47-b0cf-67cc6a212c17) is mounted at /mnt/db-data.
+NAME    FSTYPE FSVER LABEL            UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+nvme1n1 ext4   1.0   unicircle-dbdata 42e59fcd-49e8-4f47-b0cf-67cc6a212c17    9.2G     0% /mnt/db-data
+Filesystem     Type  Size  Used Avail Use% Mounted on
+/dev/nvme1n1   ext4  9.8G   24K  9.3G   1% /mnt/db-data
+NOTE: The database bootstrap (infra/scripts/ec2-bootstrap.sh) creates /mnt/db-data/postgres itself with mode 0700; do not pre-create it.
