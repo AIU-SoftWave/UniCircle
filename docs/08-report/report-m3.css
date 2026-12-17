@@ -33,18 +33,19 @@
  *   data grey       #B9B4A9  (charts only, drawn in the PNGs)
  *
  * Type (brief section 4): Source Serif 4 (reading), Archivo (display + label),
+ * (generic fallbacks are listed for linters only; pdffonts must show none of them)
  * IBM Plex Mono (numbers, code, tags). Files shipped in docs/assets/fonts/.
  */
 
 /* ---------- fonts ---------- */
-@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-Regular.ttf"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-It.ttf"); font-weight: 400; font-style: italic; }
-@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-Semibold.ttf"); font-weight: 600; font-style: normal; }
-@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-Regular.ttf"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-Medium.ttf"); font-weight: 500; font-style: normal; }
-@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-SemiBold.ttf"); font-weight: 600; font-style: normal; }
-@font-face { font-family: "IBM Plex Mono"; src: url("../assets/fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "IBM Plex Mono"; src: url("../assets/fonts/ibm-plex-mono/IBMPlexMono-Medium.ttf"); font-weight: 500; font-style: normal; }
+@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-Regular.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-It.ttf"); font-weight: 400; font-style: italic; font-display: block; }
+@font-face { font-family: "Source Serif 4"; src: url("../assets/fonts/source-serif-4/SourceSerif4-Semibold.ttf"); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-Regular.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-Medium.ttf"); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: "Archivo"; src: url("../assets/fonts/archivo/Archivo-SemiBold.ttf"); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/fonts/ibm-plex-mono/IBMPlexMono-Medium.ttf"); font-weight: 500; font-style: normal; font-display: block; }
 
 /* ---------- page ---------- */
 @page {
@@ -52,7 +53,7 @@
   margin: 22mm 20mm 22mm 22mm;
   @top-right {
     content: string(section, first-except);
-    font: 500 7.5pt/9pt "Archivo";
+    font: 500 7.5pt/9pt "Archivo", sans-serif;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: #5C6169;
@@ -61,7 +62,7 @@
   }
   @bottom-right {
     content: counter(page);
-    font: 500 7.5pt/9pt "Archivo";
+    font: 500 7.5pt/9pt "Archivo", sans-serif;
     letter-spacing: 0.06em;
     color: #5C6169;
     vertical-align: top;
@@ -77,7 +78,7 @@
 /* ---------- base ---------- */
 html { background: #FFFFFF; }
 body {
-  font: 400 10.5pt/15.5pt "Source Serif 4";
+  font: 400 10.5pt/15.5pt "Source Serif 4", serif;
   color: #16181D;
   text-align: left;
   hyphens: manual;
@@ -95,7 +96,7 @@ a { color: #1F3A5F; text-decoration: none; }
 em { font-style: italic; }
 strong { font-weight: 600; }
 code {
-  font-family: "IBM Plex Mono";
+  font-family: "IBM Plex Mono", monospace;
   font-weight: 400;
   font-size: 0.86em;
   overflow-wrap: anywhere;
@@ -108,38 +109,38 @@ code {
 /* ---------- cover ---------- */
 .cover { page: front; break-after: page; padding-top: 38mm; }
 .cover .title {
-  font: 600 44pt/46pt "Archivo";
+  font: 600 44pt/46pt "Archivo", sans-serif;
   letter-spacing: -0.01em;
   margin: 0 0 9pt;
   color: #16181D;
 }
-.cover .subtitle { font: 400 15pt/20pt "Archivo"; color: #1F3A5F; margin: 0 0 31pt; }
-.cover .finding { font: 400 12.5pt/18pt "IBM Plex Mono"; margin: 0 0 7.75pt; color: #16181D; }
-.cover .finding-src { font: 400 7.5pt/10pt "Archivo"; color: #5C6169; margin: 0 0 15.5pt; }
+.cover .subtitle { font: 400 15pt/20pt "Archivo", sans-serif; color: #1F3A5F; margin: 0 0 31pt; }
+.cover .finding { font: 400 12.5pt/18pt "IBM Plex Mono", monospace; margin: 0 0 7.75pt; color: #16181D; }
+.cover .finding-src { font: 400 7.5pt/10pt "Archivo", sans-serif; color: #5C6169; margin: 0 0 15.5pt; }
 .cover .rule { border: 0; border-top: 0.5pt solid #16181D; width: 110.7mm; margin: 0 0 15.5pt; }
-.cover .authors { font: 400 8.5pt/12pt "Archivo"; margin: 0 0 12pt; }
+.cover .authors { font: 400 8.5pt/12pt "Archivo", sans-serif; margin: 0 0 12pt; }
 .cover .authors div { display: inline-block; width: 49%; vertical-align: top; margin: 0 0 6pt; }
 .cover .authors b { font-weight: 600; display: block; }
 .cover .authors span { color: #5C6169; }
-.cover .ai-note { font: 400 8pt/11pt "Archivo"; color: #5C6169; margin: 0 0 15.5pt; }
-.cover .course { font: 500 8.5pt/12pt "Archivo"; margin: 0; }
-.cover .foot { font: 400 8pt/11pt "IBM Plex Mono"; color: #5C6169; margin: 46.5pt 0 0; padding-top: 7.75pt; border-top: 0.5pt solid #D8D3C8; }
+.cover .ai-note { font: 400 8pt/11pt "Archivo", sans-serif; color: #5C6169; margin: 0 0 15.5pt; }
+.cover .course { font: 500 8.5pt/12pt "Archivo", sans-serif; margin: 0; }
+.cover .foot { font: 400 8pt/11pt "IBM Plex Mono", monospace; color: #5C6169; margin: 46.5pt 0 0; padding-top: 7.75pt; border-top: 0.5pt solid #D8D3C8; }
 
 /* ---------- contents ---------- */
 .contents { page: front; break-after: page; }
-.contents .ctitle { font: 600 20pt/23pt "Archivo"; margin: 0 0 7.75pt; padding-bottom: 7.75pt; border-bottom: 0.5pt solid #16181D; }
-.contents .summary { font: 400 12.5pt/18pt "Source Serif 4"; margin: 0 0 31pt; }
-.contents .summary-label, .contents .list-label { font: 500 7.5pt/9pt "Archivo"; text-transform: uppercase; letter-spacing: 0.06em; color: #5C6169; margin: 0 0 7.75pt; }
-.toc { list-style: none; margin: 0; padding: 0; font: 400 10.5pt/15.5pt "Archivo"; }
+.contents .ctitle { font: 600 20pt/23pt "Archivo", sans-serif; margin: 0 0 7.75pt; padding-bottom: 7.75pt; border-bottom: 0.5pt solid #16181D; }
+.contents .summary { font: 400 12.5pt/18pt "Source Serif 4", serif; margin: 0 0 31pt; }
+.contents .summary-label, .contents .list-label { font: 500 7.5pt/9pt "Archivo", sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: #5C6169; margin: 0 0 7.75pt; }
+.toc { list-style: none; margin: 0; padding: 0; font: 400 10.5pt/15.5pt "Archivo", sans-serif; }
 .toc li { margin: 0; padding: 3.875pt 0; border-bottom: 0.5pt solid #D8D3C8; position: relative; }
 .toc li.app { font-size: 9.5pt; }
 .toc a { color: #16181D; display: block; }
-.toc a::after { content: target-counter(attr(href), page); position: absolute; right: 0; font: 400 9pt/15.5pt "IBM Plex Mono"; color: #16181D; }
-.toc .n { display: inline-block; width: 9mm; font: 500 9pt "IBM Plex Mono"; color: #1F3A5F; }
+.toc a::after { content: target-counter(attr(href), page); position: absolute; right: 0; font: 400 9pt/15.5pt "IBM Plex Mono", monospace; color: #16181D; }
+.toc .n { display: inline-block; width: 9mm; font: 500 9pt "IBM Plex Mono", monospace; color: #1F3A5F; }
 
 /* ---------- section openers ---------- */
 h1 {
-  font: 600 20pt/23pt "Archivo";
+  font: 600 20pt/23pt "Archivo", sans-serif;
   color: #16181D;
   margin: 31pt 0 7.75pt;
   padding: 0 0 7.75pt;
@@ -156,23 +157,23 @@ h1::before {
   width: 53.3mm;
   top: -3pt;
   text-align: right;
-  font: 600 28pt/23pt "Archivo";
+  font: 600 28pt/23pt "Archivo", sans-serif;
   color: #1F3A5F;
 }
 h1.newpage { break-before: page; margin-top: 0; }
 h1.app::before { font-size: 20pt; top: 0; }
-.owner { font: 400 8pt/11pt "Archivo"; color: #5C6169; margin: 0 0 15.5pt; break-after: avoid; }
-.standfirst { font: 400 12.5pt/18pt "Source Serif 4"; margin: 0 0 15.5pt; break-after: avoid; }
+.owner { font: 400 8pt/11pt "Archivo", sans-serif; color: #5C6169; margin: 0 0 15.5pt; break-after: avoid; }
+.standfirst { font: 400 12.5pt/18pt "Source Serif 4", serif; margin: 0 0 15.5pt; break-after: avoid; }
 
 h2 {
-  font: 500 12.5pt/16pt "Archivo";
+  font: 500 12.5pt/16pt "Archivo", sans-serif;
   color: #16181D;
   margin: 15.5pt 0 4pt;
   break-after: avoid;
 }
 h2 + p { margin-top: 0; }
-.runin { font: 600 10.5pt/15.5pt "Archivo"; }
-.sub-owner { font: 400 8pt/11pt "Archivo"; color: #5C6169; margin: -2pt 0 6pt; break-after: avoid; }
+.runin { font: 600 10.5pt/15.5pt "Archivo", sans-serif; }
+.sub-owner { font: 400 8pt/11pt "Archivo", sans-serif; color: #5C6169; margin: -2pt 0 6pt; break-after: avoid; }
 
 /* ---------- margin-column furniture ---------- */
 .side {
@@ -182,29 +183,29 @@ h2 + p { margin-top: 0; }
   width: 53.3mm;
   text-align: right;
 }
-.side .num { display: block; font: 400 8pt/11pt "IBM Plex Mono"; color: #16181D; margin: 0 0 4pt; }
-.side .src { display: block; font: 400 7.5pt/10pt "Archivo"; color: #5C6169; }
+.side .num { display: block; font: 400 8pt/11pt "IBM Plex Mono", monospace; color: #16181D; margin: 0 0 4pt; }
+.side .src { display: block; font: 400 7.5pt/10pt "Archivo", sans-serif; color: #5C6169; }
 .side .src code { font-size: 7.5pt; }
 
 /* ---------- figures ---------- */
 figure { position: relative; margin: 31pt 0 15.5pt; padding: 0; break-inside: avoid; }
-figure .cap { font: 400 8pt/11pt "Archivo"; color: #16181D; margin: 0 0 7.75pt; }
+figure .cap { font: 400 8pt/11pt "Archivo", sans-serif; color: #16181D; margin: 0 0 7.75pt; }
 figure img { display: block; width: 110.7mm; height: auto; }
 figure.plate img { width: 132mm; margin-left: -57.3mm; }
 
 /* ---------- tables ---------- */
-.tcap { position: relative; font: 400 8pt/11pt "Archivo"; margin: 23.25pt 0 6pt; break-after: avoid; }
+.tcap { position: relative; font: 400 8pt/11pt "Archivo", sans-serif; margin: 23.25pt 0 6pt; break-after: avoid; }
 table {
   width: 110.7mm;
   border-collapse: collapse;
-  font: 400 8.5pt/11.5pt "Archivo";
+  font: 400 8.5pt/11.5pt "Archivo", sans-serif;
   margin: 0 0 15.5pt;
   break-inside: auto;
 }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 th { box-sizing: border-box;
-  font: 500 8.5pt/11.5pt "Archivo";
+  font: 500 8.5pt/11.5pt "Archivo", sans-serif;
   text-align: left;
   vertical-align: bottom;
   border-bottom: 0.75pt solid #16181D;
@@ -214,13 +215,13 @@ td { box-sizing: border-box; vertical-align: top; border-bottom: 0.5pt solid #D8
 th:first-child, td:first-child { padding-left: 0; }
 th:last-child, td:last-child { padding-right: 0; }
 td code, th code { font-size: 8pt; }
-td[style*="right"], th[style*="right"] { font-family: "IBM Plex Mono"; font-variant-numeric: tabular-nums; }
-.pass { font: 500 8pt "IBM Plex Mono"; color: #2F6B4F; }
+td[style*="right"], th[style*="right"] { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+.pass { font: 500 8pt "IBM Plex Mono", monospace; color: #2F6B4F; }
 .signal { color: #B5482B; }
 
 /* ---------- code blocks ---------- */
 pre {
-  font: 400 8pt/11.5pt "IBM Plex Mono";
+  font: 400 8pt/11.5pt "IBM Plex Mono", monospace;
   margin: 0 0 15.5pt;
   padding: 5pt 0;
   border-top: 0.5pt solid #D8D3C8;
@@ -234,9 +235,9 @@ pre code { font-size: 8pt; }
 /* ---------- lists ---------- */
 ul, ol { margin: 0 0 15.5pt; padding-left: 5mm; }
 li { margin: 0; }
-ol.refs { list-style: none; padding-left: 0; font: 400 8.5pt/12pt "Archivo"; }
+ol.refs { list-style: none; padding-left: 0; font: 400 8.5pt/12pt "Archivo", sans-serif; }
 ol.refs li { position: relative; margin: 0 0 6pt; }
-ol.refs .rn { position: absolute; left: -57.3mm; width: 53.3mm; text-align: right; font: 400 8pt/12pt "IBM Plex Mono"; }
+ol.refs .rn { position: absolute; left: -57.3mm; width: 53.3mm; text-align: right; font: 400 8pt/12pt "IBM Plex Mono", monospace; }
 ol.refs a { overflow-wrap: anywhere; }
 
 .appendix-start { break-before: page; }
