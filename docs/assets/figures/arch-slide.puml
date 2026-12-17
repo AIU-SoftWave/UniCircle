@@ -1,0 +1,64 @@
+@startuml
+' arch-slide: the same request and data path, redrawn for the M3 deck (#66).
+' Redrawn, not scaled: one-line box labels, shorter host titles, 9 boxes
+' (7 nodes + 2 host frames), so it fits under a slide title at 18 pt or more.
+'
+' Register (specs/m3d-design-brief.md §3): ink #16181D boxes and edges,
+' muted ink #5C6169 host boundaries and edge labels, navy #1F3A5F for the
+' request path only. Font: the shipped Archivo, registered with fontconfig
+' (see arch-report.puml).
+'
+' Size rule (brief §7): label pt at 300.7 mm = f x 852.4 / W; keep W <= 47 x f.
+' Measured at scale 1: W = 1051 px, f = 24 px -> 19.5 pt (limit 1128 px).
+' `scale 3551 width` sets the PNG to 3551 px = 300 dpi at 300.7 mm (height
+' 107 mm). Strokes: 2 px -> 1.62 pt, request path 3 px -> 2.43 pt (floor 1.5).
+' Routing is polyline, not ortho: Graphviz ortho misplaces edge labels.
+' Render: bash .agents/skills/cloud-diagrams/scripts/render_png.sh docs/assets/figures/arch-slide.puml
+left to right direction
+scale 3551 width
+skinparam defaultFontName Archivo
+skinparam defaultFontSize 24
+skinparam defaultFontColor #16181D
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 24
+skinparam ranksep 10
+skinparam roundCorner 0
+skinparam ArrowColor #16181D
+skinparam ArrowThickness 2
+skinparam ArrowFontSize 24
+skinparam ArrowFontColor #5C6169
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #16181D
+  BorderThickness 2
+}
+skinparam frame {
+  BackgroundColor #FFFFFF
+  BorderColor #5C6169
+  BorderThickness 2
+  FontColor #5C6169
+  FontStyle plain
+}
+rectangle "Browser" as user
+rectangle "Cloudflare DNS" as dns
+frame "App EC2, public\nLabInstanceProfile" as app {
+  rectangle "Caddy" as caddy
+  rectangle "API" as api
+}
+frame "DB EC2, private\nLabInstanceProfile" as db {
+  rectangle "PostgreSQL\non EBS" as pg
+}
+rectangle "S3 gateway" as gw
+rectangle "S3 bucket" as s3
+user -[#1F3A5F,thickness=2]-> dns : looks\nup
+user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
+caddy -[#1F3A5F,thickness=3]-> api : proxies
+api -[#1F3A5F,thickness=3]-> pg : queries
+' single dash: same rank, so the S3 branch hangs below the API. Trailing
+' no-break spaces move the label off its own vertical edge.
+api -> gw : stores<U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>
+gw --> s3 : routes
+user --> s3 : uploads via\npresigned URL
+@enduml

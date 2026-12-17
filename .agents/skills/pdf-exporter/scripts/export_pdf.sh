@@ -7,13 +7,15 @@ REPO_ROOT="$(git -C "${SKILL_DIR}" rev-parse --show-toplevel 2>/dev/null || (cd 
 
 usage() {
   cat <<'EOF'
-Usage: export_pdf.sh [--title "Custom Title"] [--compact] <input.md> [output.pdf]
+Usage: export_pdf.sh [--title "Custom Title"] [--css FILE] [--compact] <input.md> [output.pdf]
 
 Exports a GitHub-Flavored Markdown file to an AIU CSE363 styled A4 PDF
 using pandoc + weasyprint.
 
 Options:
   --title TITLE   Set an explicit document title header in the PDF
+  --css FILE      Use FILE as the stylesheet instead of the default report.css
+                  (relative url() paths inside FILE resolve against FILE's directory)
   --compact       Use compact proposal.css stylesheet (auto-enabled for *PROPOSAL*.md)
   -h, --help      Show this help message
 
@@ -23,6 +25,7 @@ EOF
 }
 
 CUSTOM_TITLE=""
+CSS_OVERRIDE=""
 COMPACT_MODE="false"
 POSITIONAL=()
 
@@ -42,6 +45,18 @@ while [[ $# -gt 0 ]]; do
       ;;
     --title=*)
       CUSTOM_TITLE="${1#*=}"
+      shift
+      ;;
+    --css)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --css requires a value." >&2
+        exit 1
+      fi
+      CSS_OVERRIDE="$2"
+      shift 2
+      ;;
+    --css=*)
+      CSS_OVERRIDE="${1#*=}"
       shift
       ;;
     -h|--help)
@@ -107,7 +122,15 @@ if [[ ${#MISSING_TOOLS[@]} -gt 0 ]]; then
   exit 1
 fi
 
-if [[ "${COMPACT_MODE}" == "true" || "${INPUT_STEM^^}" == *"PROPOSAL"* ]]; then
+if [[ -n "${CSS_OVERRIDE}" ]]; then
+  if [[ ! -f "${CSS_OVERRIDE}" ]]; then
+    echo "Error: Stylesheet not found: ${CSS_OVERRIDE}" >&2
+    exit 1
+  fi
+  # Absolute path keeps relative url() references inside the CSS resolving
+  # against the stylesheet's own directory, wherever it lives.
+  CSS_FILE="$(cd "$(dirname "${CSS_OVERRIDE}")" && pwd)/$(basename "${CSS_OVERRIDE}")"
+elif [[ "${COMPACT_MODE}" == "true" || "${INPUT_STEM^^}" == *"PROPOSAL"* ]]; then
   CSS_FILE="${SKILL_DIR}/resources/proposal.css"
 else
   CSS_FILE="${SKILL_DIR}/resources/report.css"
