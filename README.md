@@ -248,7 +248,8 @@ chmod 600 /tmp/unicircle.env
   ```bash
   # On workstation: prepare offline DB staging artifacts
   git fetch origin
-  git branch -f main origin/main
+  # Make local main match origin/main (fast-forward if main is checked out, else move the branch)
+  if [ "$(git branch --show-current)" = main ]; then git merge --ff-only origin/main; else git branch -f main origin/main; fi
   git bundle create /tmp/unicircle.bundle main
 
   docker pull public.ecr.aws/docker/library/postgres:16-alpine
