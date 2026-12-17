@@ -1,0 +1,77 @@
+# Issue #57 (T4 / R5) — S3 Bucket Security & Configuration Audit (Redacted)
+# Captured: 2026-12-17T07:01:01Z (AWS Academy Learner Lab us-east-1)
+# Redactions: bucket name -> <S3_BUCKET>, origin domain -> https://<APP_DOMAIN>, 12-digit account ID -> <AWS_ACCOUNT_ID>.
+
+=== 1. aws s3api get-public-access-block --region us-east-1 --bucket <S3_BUCKET> ===
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+
+=== 2. aws s3api get-bucket-versioning --region us-east-1 --bucket <S3_BUCKET> ===
+{
+    "Status": "Enabled"
+}
+
+=== 3. aws s3api get-bucket-encryption --region us-east-1 --bucket <S3_BUCKET> ===
+{
+    "ServerSideEncryptionConfiguration": {
+        "Rules": [
+            {
+                "ApplyServerSideEncryptionByDefault": {
+                    "SSEAlgorithm": "AES256"
+                },
+                "BucketKeyEnabled": true,
+                "BlockedEncryptionTypes": {
+                    "EncryptionType": [
+                        "SSE-C"
+                    ]
+                }
+            }
+        ]
+    }
+}
+
+=== 4. aws s3api get-bucket-ownership-controls --region us-east-1 --bucket <S3_BUCKET> ===
+{
+    "OwnershipControls": {
+        "Rules": [
+            {
+                "ObjectOwnership": "BucketOwnerEnforced"
+            }
+        ]
+    }
+}
+
+=== 5. aws s3api get-bucket-cors --region us-east-1 --bucket <S3_BUCKET> ===
+{
+    "CORSRules": [
+        {
+            "ID": "unicircle-browser-presigned-uploads",
+            "AllowedHeaders": [
+                "Content-Type",
+                "Content-Length",
+                "Content-MD5",
+                "x-amz-date",
+                "x-amz-security-token",
+                "x-amz-content-sha256"
+            ],
+            "AllowedMethods": [
+                "GET",
+                "POST"
+            ],
+            "AllowedOrigins": [
+                "https://<APP_DOMAIN>"
+            ],
+            "ExposeHeaders": [
+                "ETag",
+                "x-amz-version-id"
+            ],
+            "MaxAgeSeconds": 3600
+        }
+    ]
+}

@@ -1,0 +1,104 @@
+# Issue #57 (T4 / R5) — Rulebook v1 & v2 Upload, Confirmation, S3 Version History & DB Record (Redacted)
+# Captured: 2026-12-17T07:00:05Z — 2026-12-17T07:01:01Z (AWS Academy Learner Lab us-east-1)
+# Note: Workstation curl used --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP> due to WSL local stub DNS negative cache.
+# Note: EC2/S3 UTC clock was ~70s behind workstation clock during this session; both are shown as recorded.
+
+=== 1. Login as organizer1@example.test & Create Published Synthetic Activity ===
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -c /tmp/org1.cookies \
+    -H 'Content-Type: application/json' \
+    -d '{"email":"organizer1@example.test","password":"<REDACTED_PASSWORD>"}' \
+    "https://<APP_DOMAIN>/api/auth/login"
+[2026-12-17T07:00:05Z] HTTP 200 (cookie set; csrf_token=<REDACTED_CSRF_TOKEN>)
+User: {"id": "00000000-0000-4000-8000-000000000001", "email": "organizer1@example.test", "role": "organizer"}
+
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/org1.cookies \
+    "https://<APP_DOMAIN>/api/student-families"
+[2026-12-17T07:00:05Z] HTTP 200
+Selected family: id=00000000-0000-4000-8000-0000000000f5 name="Synthetic Cultural Club"
+
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/org1.cookies \
+    -H "X-CSRF-TOKEN: <REDACTED_CSRF_TOKEN>" -H 'Content-Type: application/json' \
+    -X POST "https://<APP_DOMAIN>/api/activities" \
+    -d '{"student_family_id":"00000000-0000-4000-8000-0000000000f5","title":"T4 Synthetic Rulebook Verification Activity","starts_at":"2026-12-24T10:00:00Z","ends_at":"2026-12-24T12:00:00Z","venue":"Synthetic Hall B","seat_capacity":40}'
+[2026-12-17T07:00:05Z] HTTP 201 id=dc22f322-6d62-47c0-82cb-4d5fecc7164f status=published
+
+=== 2. Upload & Confirm Synthetic Rulebook PDF v1 and v2 (Same S3 Key) ===
+Local synthetic PDFs generated with python3:
+  rulebook_v1.pdf: size=630 bytes, sha256=22db863fc7e10531ef4a7737a59f04201e317208384dc4ad5618fca55694fef3
+  rulebook_v2.pdf: size=642 bytes, sha256=2f317e8a5e79ef0c3c260f89e2cde3acd72fc6131f2839e1e34a370f00aeaac3
+
+# v1: request presigned POST -> multipart POST to S3 -> confirm
+[2026-12-17T07:00:06Z] [v1] POST /api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/upload-url
+  -> HTTP 201 attachment_id=414f8e2b-0207-4155-93d9-07e943da84ca
+     object_key=activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf
+     expires_at=2026-12-17T07:03:56.5281232+00:00
+[2026-12-17T07:00:07Z] [v1] curl -F <presigned POST fields redacted> -F "file=@rulebook_v1.pdf;type=application/pdf" "https://<S3_BUCKET>.s3.us-east-1.amazonaws.com/"
+  -> HTTP 204
+[2026-12-17T07:00:07Z] [v1] POST /api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/414f8e2b-0207-4155-93d9-07e943da84ca/confirm
+  -> HTTP 200 status=confirmed s3_version_id=FQ.TRTX3HJeipW1KjvseEaMUfTICvWpM size_bytes=630
+
+# v2: request presigned POST (same deterministic key) -> multipart POST to S3 -> confirm
+[2026-12-17T07:00:08Z] [v2] POST /api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/upload-url
+  -> HTTP 201 attachment_id=32ca4fa9-8b73-4f54-91ab-bb3a9232e9e3
+     object_key=activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf
+     expires_at=2026-12-17T07:03:58.1069+00:00
+[2026-12-17T07:00:08Z] [v2] curl -F <presigned POST fields redacted> -F "file=@rulebook_v2.pdf;type=application/pdf" "https://<S3_BUCKET>.s3.us-east-1.amazonaws.com/"
+  -> HTTP 204
+[2026-12-17T07:00:09Z] [v2] POST /api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/32ca4fa9-8b73-4f54-91ab-bb3a9232e9e3/confirm
+  -> HTTP 200 status=confirmed s3_version_id=mPtPJhL8qV3LH345P5Xl..issVENU5Ix size_bytes=642
+
+=== 3. App API List (Current Confirmed Attachment) ===
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/org1.cookies \
+    "https://<APP_DOMAIN>/api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments"
+[2026-12-17T07:00:09Z] HTTP 200
+{
+  "items": [
+    {
+      "attachment_id": "32ca4fa9-8b73-4f54-91ab-bb3a9232e9e3",
+      "kind": "rulebook",
+      "object_key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+      "content_type": "application/pdf",
+      "size_bytes": 642,
+      "s3_version_id": "mPtPJhL8qV3LH345P5Xl..issVENU5Ix",
+      "confirmed_at": "2026-12-17T06:58:58.986005Z",
+      "file_name": "rulebook-v2.pdf"
+    }
+  ]
+}
+
+=== 4. AWS CLI S3 Object Versions (list-object-versions) ===
+$ aws s3api list-object-versions --region us-east-1 --bucket "<S3_BUCKET>" \
+    --prefix "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf" \
+    --query '{Versions: Versions[].{Key:Key,VersionId:VersionId,IsLatest:IsLatest,Size:Size,LastModified:LastModified}, DeleteMarkers: DeleteMarkers}' \
+    --output json
+[2026-12-17T07:00:29Z]
+{
+    "Versions": [
+        {
+            "Key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+            "VersionId": "mPtPJhL8qV3LH345P5Xl..issVENU5Ix",
+            "IsLatest": true,
+            "Size": 642,
+            "LastModified": "2026-12-17T06:58:59+00:00"
+        },
+        {
+            "Key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+            "VersionId": "FQ.TRTX3HJeipW1KjvseEaMUfTICvWpM",
+            "IsLatest": false,
+            "Size": 630,
+            "LastModified": "2026-12-17T06:58:58+00:00"
+        }
+    ],
+    "DeleteMarkers": null
+}
+
+=== 5. Read-Only PostgreSQL Verification (unicircle-db-ec2 via Bastion SSH) ===
+$ ssh -i <SSH_KEY> -o ProxyCommand="ssh -i <SSH_KEY> -W %h:%p ec2-user@<EC2_APP_PUBLIC_IP>" \
+    ec2-user@<EC2_DB_PRIVATE_IP> \
+    "sudo docker exec unicircle-db-1 psql -U unicircle -d unicircle -c \"SELECT id, kind, status, s3_version_id, size_bytes, original_filename, confirmed_at FROM attachments WHERE activity_id = 'dc22f322-6d62-47c0-82cb-4d5fecc7164f' ORDER BY created_at;\""
+[2026-12-17T07:00:58Z]
+                  id                  |   kind   |  status   |          s3_version_id           | size_bytes | original_filename |         confirmed_at          
+--------------------------------------+----------+-----------+----------------------------------+------------+-------------------+-------------------------------
+ 414f8e2b-0207-4155-93d9-07e943da84ca | rulebook | confirmed | FQ.TRTX3HJeipW1KjvseEaMUfTICvWpM |        630 | rulebook-v1.pdf   | 2026-12-17 06:58:57.691046+00
+ 32ca4fa9-8b73-4f54-91ab-bb3a9232e9e3 | rulebook | confirmed | mPtPJhL8qV3LH345P5Xl..issVENU5Ix |        642 | rulebook-v2.pdf   | 2026-12-17 06:58:58.986005+00
+(2 rows)
