@@ -1,5 +1,6 @@
-# App EC2 override (two-EC2 topology): runs Caddy (proxy) + API on app_net.
+# App EC2 override (two-EC2 topology): runs Caddy (proxy) + API + MCP on app_net.
 # proxy inherits 80/443 bindings, APP_DOMAIN, and caddy_data/caddy_config volumes from compose.yaml.
+# mcp inherits its app_net-only placement, no published ports, and depends_on api from compose.yaml.
 # api remains bound to 127.0.0.1:8080 for local/SSH-tunneled /health/ready checks.
 services:
   api:
