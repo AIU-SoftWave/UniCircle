@@ -27,6 +27,11 @@
 		reverse_proxy api:8080
 	}
 
+	# In-App AI Agent (ADR-007, Issue #73).
+	handle /api/agent/* {
+		reverse_proxy agent:8091
+	}
+
 	handle /api/* {
 		reverse_proxy api:8080
 	}
