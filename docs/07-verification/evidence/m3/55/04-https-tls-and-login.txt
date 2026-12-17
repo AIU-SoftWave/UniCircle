@@ -1,0 +1,31 @@
+# Issue #55 — Public HTTPS, TLS Issuer, Redirects & Seeded Login Verification (Redacted)
+# Captured: 2026-12-17T06:52:45Z — 2026-12-17T06:53:20Z
+
+=== 1. Caddy ACME Certificate Issuance (unicircle-proxy-1 logs, redacted) ===
+{"level":"info","logger":"http.acme_client","msg":"authorization finalized","identifier":"<APP_DOMAIN>","authz_status":"valid"}
+{"level":"info","logger":"http.acme_client","msg":"validations succeeded; finalizing order"}
+{"level":"info","logger":"tls.obtain","msg":"certificate obtained successfully","identifier":"<APP_DOMAIN>","issuer":"acme-v02.api.letsencrypt.org-directory"}
+
+=== 2. TLS Certificate Issuer (openssl s_client) ===
+issuer=C=US, O=Let's Encrypt, CN=YE2
+notBefore=Dec 17 05:52:32 2026 GMT
+notAfter=Mar 17 05:52:31 2027 GMT
+
+=== 3. Public HTTPS & HTTP Redirect Probes ===
+# Note: workstation curl used --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP> due to WSL local stub negative cache;
+# public Cloudflare DoH already resolved <APP_DOMAIN> -> <EC2_APP_PUBLIC_IP>.
+
+GET https://<APP_DOMAIN>/health -> HTTP 200
+Body: {"status":"ok"}
+
+GET https://<APP_DOMAIN>/health/ready (through Caddy proxy) -> HTTP 404
+
+GET http://<APP_DOMAIN>/health ->
+HTTP/1.1 308 Permanent Redirect
+Location: https://<APP_DOMAIN>/health
+
+=== 4. SPA Root & Seeded Login API Transcript (status codes only; no cookies/passwords) ===
+GET https://<APP_DOMAIN>/ -> HTTP 200
+POST https://<APP_DOMAIN>/api/auth/login (student1@example.test) -> HTTP 200
+GET https://<APP_DOMAIN>/api/users/me -> HTTP 200
+Response (non-secret synthetic fields): {"email": "student1@example.test", "role": "student"}
