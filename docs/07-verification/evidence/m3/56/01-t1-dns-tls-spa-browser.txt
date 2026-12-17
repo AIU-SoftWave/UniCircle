@@ -1,0 +1,75 @@
+# Issue #56 (T1 / R1) — DNS, Orca Browser Attempt, TLS Issuer & SPA Root (Redacted)
+# Captured: 2026-12-17T06:59:10Z — 2026-12-17T07:00:10Z (us-east-1a)
+# Commit: 01cd0de (origin/main)
+
+=== 1. DNS Resolution Check (WSL Stub vs. Public Cloudflare DoH) ===
+# Command: getent hosts "<APP_DOMAIN>"
+WSL getent: NXDOMAIN (exit 2)
+
+# Command: curl -sS -H "Accept: application/dns-json" "https://cloudflare-dns.com/dns-query?name=<APP_DOMAIN>&type=A"
+Cloudflare DoH A answers: ['<EC2_APP_PUBLIC_IP>']
+
+# Note: The WSL workstation's local DNS stub resolver retained an NXDOMAIN negative cache
+# entry for <APP_DOMAIN> even though public DNS (Cloudflare DoH) resolves it to <EC2_APP_PUBLIC_IP>.
+# Consequently, workstation curl commands used --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>.
+
+=== 2. Orca Built-in Browser Attempt (Desktop & Headless) ===
+# Command 1 (Desktop Orca browser):
+# "$ORCA_CLI_COMMAND" tab create --url "https://<APP_DOMAIN>/" --json
+# "$ORCA_CLI_COMMAND" goto --page 5cc7250b-eb20-41a1-8b52-13eb1e83015c --url "https://<APP_DOMAIN>/" --json
+{
+  "ok": false,
+  "error": {
+    "code": "browser_error",
+    "message": "Failed to navigate browser page 5cc7250b-eb20-41a1-8b52-13eb1e83015c: ERR_SOCKS_CONNECTION_FAILED (-120) loading 'https://<APP_DOMAIN>/'"
+  }
+}
+
+# Command 2 (Headless Orca browser fallback check):
+# "$ORCA_CLI_COMMAND" tab create --headless --url "https://<APP_DOMAIN>/" --json
+{
+  "ok": false,
+  "error": {
+    "code": "browser_unavailable",
+    "message": "Browser automation is unavailable on this host.",
+    "data": {
+      "reason": "unconfigured"
+    }
+  }
+}
+
+# Outcome: Orca desktop browser failed with ERR_SOCKS_CONNECTION_FAILED (-120) because its
+# WSL-bridged proxy could not resolve <APP_DOMAIN> (WSL stub NXDOMAIN), and headless browser
+# automation is unconfigured on this host. Per T1 instructions, fell back to the full curl API
+# workflow + SPA + TLS verification below.
+
+=== 3. TLS Certificate Issuer (Let's Encrypt) ===
+# Command:
+# openssl s_client -servername "<APP_DOMAIN>" -connect "<EC2_APP_PUBLIC_IP>:443" </dev/null 2>/dev/null \
+#   | openssl x509 -noout -subject -issuer -dates
+subject=CN=<APP_DOMAIN>
+issuer=C=US, O=Let's Encrypt, CN=YE2
+notBefore=Dec 17 05:52:32 2026 GMT
+notAfter=Mar 17 05:52:31 2027 GMT
+
+=== 4. SPA Root Served by Caddy Over HTTPS (GET /) ===
+# Command:
+# curl -sS -D /tmp/t1_raw/spa_headers.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" "https://<APP_DOMAIN>/"
+HTTP/2 200
+content-type: text/html; charset=utf-8
+strict-transport-security: max-age=31536000; includeSubDomains
+x-content-type-options: nosniff
+
+# Response HTML head:
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniCircle — Student Activity Hub</title>
+    <script type="module" crossorigin src="/assets/index-dQui8hNy.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BnKgnD6y.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>

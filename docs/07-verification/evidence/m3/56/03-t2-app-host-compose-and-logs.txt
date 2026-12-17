@@ -1,0 +1,102 @@
+# Issue #56 (T2 / R6) — App EC2 Compose Status, Health, Proxy->API, API->DB & Container Logs (Redacted)
+# Captured: 2026-12-17T07:01:57Z — 2026-12-17T07:02:19Z (us-east-1a)
+# Commit: 01cd0de (origin/main)
+# Host: unicircle-app-ec2 (i-06521d3f265c044db, t3.small)
+
+=== 1. Proxy -> API Probes Through Caddy ===
+# Command: curl -sS -i --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" "https://<APP_DOMAIN>/health"
+HTTP/2 200
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; font-src 'self'; connect-src 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; form-action 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+content-type: application/json; charset=utf-8
+date: Thu, 17 Dec 2026 07:00:46 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000; includeSubDomains
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+
+{"status":"ok"}
+
+# Command: curl -sS -i --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" "https://<APP_DOMAIN>/api/activities"
+HTTP/2 401
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; font-src 'self'; connect-src 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; form-action 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+content-type: application/json; charset=utf-8
+date: Thu, 17 Dec 2026 07:00:47 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000; includeSubDomains
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+
+{"error":{"code":"UNAUTHENTICATED","message":"Sign in to use this endpoint."}}
+
+=== 2. App EC2 Container Status & Health Checks ===
+# Command: sudo docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+NAMES               IMAGE                 STATUS                    PORTS
+unicircle-proxy-1   unicircle-proxy:0.1   Up 10 minutes (healthy)   0.0.0.0:80->80/tcp, :::80->80/tcp, 0.0.0.0:443->443/tcp, :::443->443/tcp, 0.0.0.0:443->443/udp, :::443->443/udp, 2019/tcp
+unicircle-api-1     unicircle-api:0.1     Up 10 minutes (healthy)   127.0.0.1:8080->8080/tcp
+
+# Command: cd ~/unicircle && sudo EC2_DB_IP="<EC2_DB_PRIVATE_IP>" docker compose --env-file ~/.unicircle.env -f compose.yaml -f infra/compose.app-ec2.yaml ps
+NAME                IMAGE                 COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+unicircle-api-1     unicircle-api:0.1     "dotnet UniCircle.Ap…"   api       10 minutes ago   Up 10 minutes (healthy)   127.0.0.1:8080->8080/tcp
+unicircle-proxy-1   unicircle-proxy:0.1   "caddy run --config …"   proxy     10 minutes ago   Up 10 minutes (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp, 0.0.0.0:443->443/udp, [::]:443->443/udp, 2019/tcp
+
+# Command: sudo docker inspect --format '{{.State.Health.Status}}' unicircle-api-1 unicircle-proxy-1
+unicircle-api-1: healthy
+unicircle-proxy-1: healthy
+
+=== 3. API -> DB Over Private VPC Path (Loopback Readiness Probe on App EC2) ===
+# Command: curl -sS -i http://127.0.0.1:8080/health/ready
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 17 Dec 2026 07:01:03 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"status":"ready","database":"ok"}
+
+=== 4. App EC2 Container Logs (Last 20 Lines Each, IPs Redacted) ===
+# Command: sudo docker logs --tail 20 unicircle-proxy-1
+{"level":"info","ts":1797490576.4707263,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"60426","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490591.5164576,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"43034","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490606.5635548,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"46924","headers":{"Accept":["*/*"],"Connection":["close"],"User-Agent":["Wget"]}}
+{"level":"info","ts":1797490621.796911,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"59140","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490636.8438277,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"40584","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490651.8920977,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"51334","headers":{"Accept":["*/*"],"Connection":["close"],"User-Agent":["Wget"]}}
+{"level":"info","ts":1797490666.9384592,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"58592","headers":{"Accept":["*/*"],"Connection":["close"],"User-Agent":["Wget"]}}
+{"level":"info","ts":1797490682.3172956,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"59402","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490697.3644896,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"33014","headers":{"Accept":["*/*"],"Connection":["close"],"User-Agent":["Wget"]}}
+{"level":"info","ts":1797490712.4111764,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"39200","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490727.460134,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"51550","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490742.7333272,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"54338","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490818.209927,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"51178","headers":{"Accept":["*/*"],"Connection":["close"],"User-Agent":["Wget"]}}
+{"level":"info","ts":1797490833.2596622,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"58306","headers":{"Connection":["close"],"User-Agent":["Wget"],"Accept":["*/*"]}}
+{"level":"info","ts":1797490848.3063014,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"54604","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+{"level":"info","ts":1797490863.4549885,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"<CLIENT_IP>","remote_port":"33600","headers":{"User-Agent":["Wget"],"Accept":["*/*"],"Connection":["close"]}}
+# (Note: Caddy's Caddyfile does not enable per-request HTTP access logging; the container logs
+# show Caddy's 15s internal healthcheck probes against 127.0.0.1:2019/config/. Proxy -> API
+# forwarding is proven by the "via: 1.1 Caddy" response headers above and the matching API logs below.)
+
+# Command: sudo docker logs --tail 20 unicircle-api-1
+info: Activities[0]
+      Activity dc22f322-6d62-47c0-82cb-4d5fecc7164f updated in family 00000000-0000-4000-8000-0000000000f5 by user 00000000-0000-4000-8000-000000000001 (status=published, capacity=40)
+info: Auth[0]
+      User 00000000-0000-4000-8000-000000000003 signed in with role student
+info: Auth[0]
+      User 00000000-0000-4000-8000-000000000003 signed in with role student
+info: Registrations[0]
+      Student 00000000-0000-4000-8000-000000000003 registered for activity dc22f322-6d62-47c0-82cb-4d5fecc7164f (registration db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d)
+info: Registrations[0]
+      Student 00000000-0000-4000-8000-000000000003 cancelled registration db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d
+info: Auth[0]
+      User 00000000-0000-4000-8000-000000000003 signed out
+info: Auth[0]
+      User 00000000-0000-4000-8000-000000000003 signed in with role student
+info: Activities[0]
+      Activity 96c9ecf1-1458-4fa5-a700-ec4d5dfef939 created in family 00000000-0000-4000-8000-0000000000f5 by user 00000000-0000-4000-8000-000000000001
+info: Activities[0]
+      Activity 96c9ecf1-1458-4fa5-a700-ec4d5dfef939 updated in family 00000000-0000-4000-8000-0000000000f5 by user 00000000-0000-4000-8000-000000000001 (status=archived, capacity=10)
+info: Auth[0]
+      User 00000000-0000-4000-8000-000000000004 signed in with role organizer

@@ -1,0 +1,86 @@
+# Issue #56 (T1 / R1) — End-to-End Student Workflow API Transcript (Redacted)
+# Captured: 2026-12-17T07:00:47Z — 2026-12-17T07:00:53Z (us-east-1a)
+# Commit: 01cd0de (origin/main)
+# Note: Workstation curl used --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP> due to WSL local stub NXDOMAIN cache.
+# Cookie jar stored in /tmp/t1_raw/cookies.txt (removed after run); password read from env var, never printed.
+
+=== 1. Login as student1@example.test ===
+# Command:
+# curl -sS -c /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   -H "Content-Type: application/json" \
+#   -d '{"email":"student1@example.test","password":"<REDACTED_PASSWORD>"}' \
+#   "https://<APP_DOMAIN>/api/auth/login"
+POST /api/auth/login -> HTTP 200
+{
+  "user": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "email": "student1@example.test",
+    "role": "student",
+    "created_at": "2026-12-17T06:50:45.355086Z"
+  },
+  "csrf_token": "<REDACTED_CSRF_TOKEN>"
+}
+
+=== 2. Browse Published Activities ===
+# Command:
+# curl -sS -b /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   "https://<APP_DOMAIN>/api/activities"
+GET /api/activities -> HTTP 200
+Total activities returned: 1
+{"id": "dc22f322-6d62-47c0-82cb-4d5fecc7164f", "title": "T4 Synthetic Rulebook Verification Activity", "status": "published", "registered_count": 0}
+
+=== 3. Register for Published Activity ===
+# Command:
+# curl -sS -b /tmp/t1_raw/cookies.txt -c /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   -X POST -H "X-CSRF-TOKEN: <REDACTED_CSRF_TOKEN>" \
+#   "https://<APP_DOMAIN>/api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/registrations"
+POST /api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/registrations -> HTTP 201
+{"registration_id":"db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d","activity_id":"dc22f322-6d62-47c0-82cb-4d5fecc7164f","status":"registered"}
+
+=== 4. View "My Registrations" ===
+# Command:
+# curl -sS -b /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   "https://<APP_DOMAIN>/api/users/me/registrations"
+GET /api/users/me/registrations -> HTTP 200
+{
+  "items": [
+    {
+      "registration_id": "db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d",
+      "status": "registered",
+      "registered_at": "2026-12-17T06:59:40.796501Z",
+      "activity": {
+        "id": "dc22f322-6d62-47c0-82cb-4d5fecc7164f",
+        "student_family_id": "00000000-0000-4000-8000-0000000000f5",
+        "title": "T4 Synthetic Rulebook Verification Activity",
+        "starts_at": "2026-12-24T10:00:00Z",
+        "ends_at": "2026-12-24T12:00:00Z",
+        "venue": "Synthetic Hall B",
+        "seat_capacity": 40,
+        "status": "published"
+      }
+    }
+  ],
+  "limit": 20,
+  "offset": 0,
+  "total": 1
+}
+
+=== 5. Cancel Registration (Cleanup) & Verify ===
+# Command:
+# curl -sS -b /tmp/t1_raw/cookies.txt -c /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   -X DELETE -H "X-CSRF-TOKEN: <REDACTED_CSRF_TOKEN>" \
+#   "https://<APP_DOMAIN>/api/registrations/db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d"
+DELETE /api/registrations/db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d -> HTTP 204
+
+# Command:
+# curl -sS -b /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   "https://<APP_DOMAIN>/api/users/me/registrations"
+GET /api/users/me/registrations -> HTTP 200
+{"items":[{"registration_id":"db3a1838-7daf-4e3c-a1b3-6c8c2bd6661d","status":"cancelled","registered_at":"2026-12-17T06:59:40.796501Z","cancelled_at":"2026-12-17T06:59:42.109748Z","activity":{"id":"dc22f322-6d62-47c0-82cb-4d5fecc7164f","student_family_id":"00000000-0000-4000-8000-0000000000f5","title":"T4 Synthetic Rulebook Verification Activity","starts_at":"2026-12-24T10:00:00Z","ends_at":"2026-12-24T12:00:00Z","venue":"Synthetic Hall B","seat_capacity":40,"status":"published"}}],"limit":20,"offset":0,"total":1}
+
+=== 6. Logout ===
+# Command:
+# curl -sS -b /tmp/t1_raw/cookies.txt -c /tmp/t1_raw/cookies.txt --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" \
+#   -X POST -H "X-CSRF-TOKEN: <REDACTED_CSRF_TOKEN>" \
+#   "https://<APP_DOMAIN>/api/auth/logout"
+POST /api/auth/logout -> HTTP 204

@@ -1,0 +1,40 @@
+# Issue #56 (T2 / R6) — Private DB EC2 Container Health, Logs & Private-IP Socket Binding (Redacted)
+# Captured: 2026-12-17T07:02:10Z — 2026-12-17T07:02:19Z (us-east-1a)
+# Commit: 01cd0de (origin/main)
+# Host: unicircle-db-ec2 (i-09e81f11115a89f80, t3.micro, private subnet, no public IPv4)
+# Reached via bastion SSH ProxyCommand through unicircle-app-ec2
+
+=== 1. DB Container Status & Health ===
+# Command: sudo docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+NAMES            IMAGE                STATUS                    PORTS
+unicircle-db-1   postgres:16-alpine   Up 13 minutes (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp
+
+# Command: sudo docker inspect --format '{{.State.Health.Status}}' unicircle-db-1
+unicircle-db-1: healthy
+
+=== 2. DB Container Logs (Last 20 Lines) ===
+# Command: sudo docker logs --tail 20 unicircle-db-1
+2026-12-17 06:47:34.425 UTC [40] LOG:  received fast shutdown request
+waiting for server to shut down....2026-12-17 06:47:34.429 UTC [40] LOG:  aborting any active transactions
+2026-12-17 06:47:34.436 UTC [40] LOG:  background worker "logical replication launcher" (PID 46) exited with exit code 1
+2026-12-17 06:47:34.436 UTC [41] LOG:  shutting down
+2026-12-17 06:47:34.439 UTC [41] LOG:  checkpoint starting: shutdown immediate
+2026-12-17 06:47:34.479 UTC [41] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.027 s, sync=0.004 s, total=0.044 s; sync files=301, longest=0.003 s, average=0.001 s; distance=4355 kB, estimate=4355 kB; lsn=0/1949CD8, redo lsn=0/1949CD8
+2026-12-17 06:47:34.486 UTC [40] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+2026-12-17 06:47:34.552 UTC [1] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-12-17 06:47:34.552 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-17 06:47:34.552 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-17 06:47:34.557 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-12-17 06:47:34.565 UTC [56] LOG:  database system was shut down at 2026-12-17 06:47:34 UTC
+2026-12-17 06:47:34.571 UTC [1] LOG:  database system is ready to accept connections
+2026-12-17 06:52:34.623 UTC [54] LOG:  checkpoint starting: time
+2026-12-17 06:52:48.881 UTC [54] LOG:  checkpoint complete: wrote 145 buffers (0.9%); 0 WAL file(s) added, 0 removed, 0 recycled; write=14.244 s, sync=0.005 s, total=14.258 s; sync files=89, longest=0.003 s, average=0.001 s; distance=684 kB, estimate=684 kB; lsn=0/19F4F90, redo lsn=0/19F4F58
+
+=== 3. Host Socket Binding Verification (Private VPC IPv4 Only) ===
+# Command: sudo ss -ltnp | grep 5432
+LISTEN 0      4096       <EC2_DB_PRIVATE_IP>:5432       0.0.0.0:*    users:(("docker-proxy",pid=29869,fd=5))
