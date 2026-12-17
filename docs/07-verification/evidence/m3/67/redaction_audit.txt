@@ -1,0 +1,32 @@
+# Redaction audit - Milestone C package (#67)
+
+- Generated: 2026-12-17T11:29:21Z
+- Command: `python3 docs/07-verification/evidence/m3/67/scripts/redaction_audit.py`
+- Scope: `docs/07-verification/evidence/**` and `docs/**/*.md`
+- Files scanned: 98 text files (13 skipped: binary or this report)
+- Patterns: 12-digit AWS account ID (GUID-safe lookaround), non-RFC1918 IPv4, `X-Amz-Signature`/`X-Amz-Credential`, `amazonaws.com` bucket hostnames, private key headers, `password=` values
+
+## Findings
+
+```text
+docs/07-verification/M3_T1_REACHABILITY.md:78  [public-ipv4]  1.***.***.***  -> REVIEW
+docs/07-verification/M3_T1_REACHABILITY.md:85  [password-assignment]  password=<R... (len 19)  -> placeholder
+docs/07-verification/evidence/m3/57/02-presigned-get-and-direct-denied.txt:13  [x-amz-query]  X-Amz-Credential=<R... (len 10)  -> already-redacted
+docs/07-verification/evidence/m3/57/02-presigned-get-and-direct-denied.txt:13  [x-amz-query]  X-Amz-Signature=<R... (len 10)  -> already-redacted
+```
+
+## Summary
+
+| Category | Hits |
+| --- | ---: |
+| password-assignment | 1 |
+| public-ipv4 | 1 |
+| x-amz-query | 2 |
+
+| Verdict | Hits |
+| --- | ---: |
+| REVIEW | 1 |
+| already-redacted | 2 |
+| placeholder | 1 |
+
+**RESULT: REVIEW** (1 hit(s) need human review, 4 total hit(s))
