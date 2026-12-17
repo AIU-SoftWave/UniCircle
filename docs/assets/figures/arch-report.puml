@@ -13,10 +13,11 @@
 '
 ' Size rule (brief §6): label pt at 110.7 mm = f x 313.8 / W, with f the font
 ' px and W the canvas px at scale 1; keep W <= 44.8 x f.
-' Measured at scale 1: W = 802 px, f = 18 px -> 7.04 pt (limit 806 px).
+' Measured at scale 1: W = 805 px, f = 18 px -> 7.02 pt (limit 806 px).
 ' `scale 1307 width` sets the PNG to 1307 px = 300 dpi at 110.7 mm and keeps
 ' f / W. Strokes: 2 px -> 0.82 pt, request path 3 px -> 1.23 pt (floor 0.75).
-' Routing is polyline, not ortho: Graphviz ortho misplaces edge labels.
+' Routing is polyline, not ortho: ortho was tried (review round 1, D3) and put
+' edge labels on top of boxes and of each other.
 ' Render: bash .agents/skills/cloud-diagrams/scripts/render_png.sh docs/assets/figures/arch-report.puml
 left to right direction
 scale 1307 width
@@ -26,7 +27,7 @@ skinparam defaultFontColor #16181D
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam linetype polyline
-skinparam nodesep 22
+skinparam nodesep 46
 skinparam ranksep 10
 skinparam roundCorner 0
 skinparam ArrowColor #16181D
@@ -55,17 +56,23 @@ frame "App EC2\npublic subnet\nLabInstanceProfile" as app {
 frame "DB EC2\nprivate subnet\n<U+200D><U+2002><U+2002>LabInstanceProfile<U+2002><U+2002><U+200D>" as db {
   rectangle "PostgreSQL\non EBS" as pg
 }
-rectangle "S3 gateway\nendpoint" as gw
+rectangle "S3 gateway\nendpoint\n(dnf packages)" as gw
 rectangle "Private\nS3 bucket" as s3
 
 user -[#1F3A5F,thickness=2]-> dns : looks\nup
 user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
 caddy -[#1F3A5F,thickness=3]-> api : proxies
 api -[#1F3A5F,thickness=3]-> pg : queries
-' single dash: same rank, so the S3 branch hangs below the API. Leading
-' no-break spaces move the label off its own vertical edge, to the right of it,
-' away from the presigned-URL label on the left (design review, #66).
-api -> gw : <U+200D><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>stores
-gw --> s3 : routes
-user --> s3 : uploads via\npresigned\nURL
+' Double dash: next rank, so S3 sits right of the API, below the DB host.
+' The API is in the public subnet and reaches S3 over HTTPS through the
+' internet gateway; only the PRIVATE route table has the gateway endpoint
+' (infra/vpc/provision_vpc.sh), so only the DB host uses it.
+' Single dash: same rank, so the endpoint stacks between the DB host and S3.
+' Its use (dnf packages) is in the box: labels on these short vertical edges
+' sat on the line, and padding could not move them off it.
+' Navy: request path. Black: file path (S3 traffic).
+api --> s3 : presigns,\nstores\nvia IGW
+pg -> gw
+gw -> s3
+user --> s3 : uploads via\npresigned URL
 @enduml
