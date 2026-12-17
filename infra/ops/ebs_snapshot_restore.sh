@@ -378,24 +378,38 @@ verify_drill() {
     die "KEY_PATH '${KEY_PATH}' does not exist. Point it at your Learner Lab key pair file."
   fi
 
-  local -a ssh_opts=(-i "${KEY_PATH}" -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+  local known_hosts_file
+  known_hosts_file="$(mktemp)"
+  local -a ssh_opts=(
+    -i "${KEY_PATH}"
+    -o BatchMode=yes
+    -o IdentitiesOnly=yes
+    -o StrictHostKeyChecking=accept-new
+    -o "UserKnownHostsFile=${known_hosts_file}"
+    -o ConnectTimeout=8
+    -o LogLevel=ERROR
+  )
   local target=""
   if [[ "${DEPLOY_MODE:-2-ec2}" == "2-ec2" ]]; then
     if [[ -z "${APP_PUBLIC_IP:-}" || -z "${DB_PRIVATE_IP:-}" ]]; then
+      rm -f "${known_hosts_file}"
       die "APP_PUBLIC_IP and DB_PRIVATE_IP are missing from infra/state.env. Re-run infra/ec2/manage_instances.sh start."
     fi
-    ssh_opts+=(-J "ec2-user@${APP_PUBLIC_IP}")
+    local proxy_cmd="ssh -i ${KEY_PATH} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${known_hosts_file} -o ConnectTimeout=8 -o LogLevel=ERROR -W %h:%p ec2-user@${APP_PUBLIC_IP}"
+    ssh_opts+=(-o "ProxyCommand=${proxy_cmd}")
     target="ec2-user@${DB_PRIVATE_IP}"
   else
     if [[ -z "${APP_PUBLIC_IP:-}" ]]; then
+      rm -f "${known_hosts_file}"
       die "APP_PUBLIC_IP is missing from infra/state.env. Re-run infra/ec2/manage_instances.sh start."
     fi
     target="ec2-user@${APP_PUBLIC_IP}"
   fi
 
   log "Running read-only integrity checks for ${volume_id} on the DB-bearing host..."
+  local rc=0
   # shellcheck disable=SC2029
-  ssh "${ssh_opts[@]}" "${target}" "bash -s '${volume_id}' '${RESTORE_MOUNT}'" <<'REMOTE'
+  ssh "${ssh_opts[@]}" "${target}" "bash -s '${volume_id}' '${RESTORE_MOUNT}'" <<'REMOTE' || rc=$?
 set -euo pipefail
 VOLUME_ID="$1"
 MOUNT_POINT="$2"
@@ -411,7 +425,7 @@ unmount_restore() {
   sudo umount "${MOUNT_POINT}" 2>/dev/null || true
 }
 trap unmount_restore EXIT
-if [[ ! -f "${MOUNT_POINT}/postgres/PG_VERSION" ]]; then
+if ! sudo test -f "${MOUNT_POINT}/postgres/PG_VERSION"; then
   echo "ERROR: ${MOUNT_POINT}/postgres/PG_VERSION not found; the restored volume is not a PostgreSQL data directory." >&2
   exit 1
 fi
@@ -421,8 +435,26 @@ echo "live_PG_VERSION=$(sudo cat /mnt/db-data/postgres/PG_VERSION)"
 echo "restored_file_count=$(sudo find "${MOUNT_POINT}/postgres" -type f | wc -l)"
 echo "live_file_count=$(sudo find /mnt/db-data/postgres -type f | wc -l)"
 sudo sha256sum "${MOUNT_POINT}/postgres/PG_VERSION" /mnt/db-data/postgres/PG_VERSION
+if sudo test -f "${MOUNT_POINT}/t5-sentinel.txt" || sudo test -f /mnt/db-data/t5-sentinel.txt; then
+  if ! sudo test -f "${MOUNT_POINT}/t5-sentinel.txt" || ! sudo test -f /mnt/db-data/t5-sentinel.txt; then
+    echo "ERROR: t5-sentinel.txt exists on only one mount (restored vs live)." >&2
+    exit 1
+  fi
+  sudo sha256sum "${MOUNT_POINT}/t5-sentinel.txt" /mnt/db-data/t5-sentinel.txt
+  RESTORED_SENTINEL_SHA="$(sudo sha256sum "${MOUNT_POINT}/t5-sentinel.txt" | awk '{print $1}')"
+  LIVE_SENTINEL_SHA="$(sudo sha256sum /mnt/db-data/t5-sentinel.txt | awk '{print $1}')"
+  if [[ "${RESTORED_SENTINEL_SHA}" != "${LIVE_SENTINEL_SHA}" ]]; then
+    echo "ERROR: t5-sentinel.txt SHA-256 mismatch (restored=${RESTORED_SENTINEL_SHA}, live=${LIVE_SENTINEL_SHA})." >&2
+    exit 1
+  fi
+  echo "t5_sentinel_sha256_match=YES (${RESTORED_SENTINEL_SHA})"
+fi
 REMOTE
-  log "Verify complete. Confirm the PG_VERSION checksums match and file counts are consistent."
+  rm -f "${known_hosts_file}"
+  if [[ "${rc}" -ne 0 ]]; then
+    exit "${rc}"
+  fi
+  log "Verify complete. Confirm the PG_VERSION (and t5-sentinel.txt, if present) checksums match and file counts are consistent."
 }
 
 cleanup_drill() {
