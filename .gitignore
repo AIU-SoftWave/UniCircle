@@ -14,6 +14,9 @@ dist/
 infra/config.env
 infra/state.env
 !infra/config.env.example
+# Cloudflare DNS automation credentials (ADR-006): keep the real file outside Git.
+infra/dns/cloudflare.env
+!infra/dns/cloudflare.env.example
 infra/*.raw.json
 infra/*.raw.txt
 infra/raw-outputs/

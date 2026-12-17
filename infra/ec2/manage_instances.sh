@@ -21,6 +21,9 @@ Usage:
 Commands:
   start   Start Private DB EC2 first, then Public App EC2; wait for health;
           refresh APP_PUBLIC_IP in infra/state.env; rotate OPERATOR_CIDR in sg-app.
+          When UPDATE_DNS=true (infra/config.env or environment), also run
+          infra/dns/update_dns.sh --wait to point the Cloudflare A record at
+          the refreshed APP_PUBLIC_IP.
   stop    Stop Public App EC2 and Private DB EC2 cleanly to conserve Learner Lab credits.
   status  Show current EC2 states, private/public IPs, and sg-app TCP/22 allowlist.
 EOF
@@ -108,6 +111,20 @@ rotate_ssh_cidr() {
   fi
 }
 
+refresh_dns_if_enabled() {
+  local dns_script="${INFRA_DIR}/dns/update_dns.sh"
+  if [[ "${UPDATE_DNS}" != "true" ]]; then
+    return 0
+  fi
+  if [[ ! -f "${dns_script}" ]]; then
+    die "UPDATE_DNS=true but ${dns_script} is missing."
+  fi
+  log "UPDATE_DNS=true: syncing Cloudflare A record for APP_DOMAIN via infra/dns/update_dns.sh --wait..."
+  if ! bash "${dns_script}" --wait; then
+    die "EC2 instances are running, but the Cloudflare DNS update failed. Fix the Cloudflare env and re-run: infra/dns/update_dns.sh --wait"
+  fi
+}
+
 # --- 1. Parse Arguments & Load Config ---
 if [[ $# -ne 1 ]]; then
   usage >&2
@@ -137,8 +154,9 @@ fi
 AWS_REGION="${AWS_REGION:-us-east-1}"
 PROJECT_TAG="${PROJECT_TAG:-CSE363}"
 OPERATOR_CIDR="${OPERATOR_CIDR:-}"
+UPDATE_DNS="${UPDATE_DNS:-false}"
 
-if ! command -v aws >/dev/null 2>&1 || ! aws --version 2>&1 | grep -q '^aws-cli/2\.'; then
+if ! command -v aws >/dev/null 2>&1 || [[ "$(aws --version 2>&1)" != aws-cli/2.* ]]; then
   die "AWS CLI v2 is required."
 fi
 if [[ "${AWS_REGION}" != "us-east-1" && "${AWS_REGION}" != "us-west-2" ]]; then
@@ -208,6 +226,8 @@ case "${ACTION}" in
     if [[ -n "${SG_APP_ID}" ]]; then
       rotate_ssh_cidr "${SG_APP_ID}" "${OPERATOR_CIDR}"
     fi
+
+    refresh_dns_if_enabled
 
     cat <<EOF
 Session ready:

@@ -1,0 +1,33 @@
+# Issue #55 — Private DB EC2 EBS Mount, Bootstrap & Container Health (Redacted)
+# Captured: 2026-12-17T06:48:54Z — 2026-12-17T06:53:25Z (us-east-1a)
+
+=== 1. EBS Mount Verification on unicircle-db-ec2 (/mnt/db-data) ===
+TARGET       SOURCE       FSTYPE OPTIONS
+/mnt/db-data /dev/nvme1n1 ext4   rw,relatime,seclabel
+Filesystem     Type  Size  Used Avail Use% Mounted on
+/dev/nvme1n1   ext4  9.8G   47M  9.2G   1% /mnt/db-data
+UUID=83207e92-e401-4876-b1cf-00c1c567ad42 /mnt/db-data ext4 defaults,nofail,x-systemd.device-timeout=10 0 2
+drwx------. 19 70 70 4096 Dec 17 06:47 /mnt/db-data/postgres
+
+=== 2. DB Bootstrap (ec2-bootstrap.sh --branch main --role db --db-ip <EC2_DB_PRIVATE_IP> --offline) ===
+Docker Compose version v2.39.4
+Cloning into '/home/ec2-user/unicircle'...
+Loaded image: postgres:16-alpine
+ Network unicircle_data_net  Creating
+ Network unicircle_data_net  Created
+ Volume unicircle_ec2_db_data  Creating
+ Volume unicircle_ec2_db_data  Created
+ Container unicircle-db-1  Creating
+ Container unicircle-db-1  Created
+ Container unicircle-db-1  Starting
+ Container unicircle-db-1  Started
+ Container unicircle-db-1  Waiting
+ Container unicircle-db-1  Healthy
+DB_BOOTSTRAP_SECONDS=13
+
+=== 3. docker compose ps & docker ps on unicircle-db-ec2 ===
+NAME             IMAGE                COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+unicircle-db-1   postgres:16-alpine   "docker-entrypoint.s…"   db        4 minutes ago   Up 4 minutes (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp
+---
+CONTAINER ID   IMAGE                COMMAND                  CREATED         STATUS                   PORTS                                NAMES
+7bdb6206a664   postgres:16-alpine   "docker-entrypoint.s…"   4 minutes ago   Up 4 minutes (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp   unicircle-db-1

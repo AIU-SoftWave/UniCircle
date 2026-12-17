@@ -1,0 +1,78 @@
+# Issue #55 — Live EC2 Instances, Security Groups & S3 Bucket Protection (Redacted)
+# Captured: 2026-12-17T06:46:40Z — 2026-12-17T06:53:30Z (us-east-1)
+
+=== 1. aws ec2 describe-instances (Project=CSE363, running) ===
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|                                                                                DescribeInstances                                                                                |
++-------------------+----------------------+-----------+-------------+------------------------+---------+----------------------+-----------------------+--------------------------+
+|  unicircle-app-ec2|  i-06521d3f265c044db |  t3.small |  us-east-1a |  ami-0b371e9137cb26847 |  x86_64 |  <EC2_APP_PUBLIC_IP> |  <EC2_APP_PRIVATE_IP> |  2026-12-17T06:34:19+00:00|
+|  unicircle-db-ec2 |  i-09e81f11115a89f80 |  t3.micro |  us-east-1a |  ami-0b371e9137cb26847 |  x86_64 |  None                |  <EC2_DB_PRIVATE_IP>  |  2026-12-17T06:34:24+00:00|
++-------------------+----------------------+-----------+-------------+------------------------+---------+----------------------+-----------------------+--------------------------+
+
+=== 2. aws ec2 describe-security-groups (unicircle-sg-app) ===
+------------------------
+|DescribeSecurityGroups|
++----------------------+
+|  80                  |
+|  80                  |
+|  0.0.0.0/0           |
+|  22                  |
+|  22                  |
+|  <OPERATOR_IP>/32    |
+|  443                 |
+|  443                 |
+|  0.0.0.0/0           |
++----------------------+
+
+=== 3. aws ec2 describe-security-groups (unicircle-sg-db) ===
+--------------------------
+| DescribeSecurityGroups |
++------------------------+
+|  5432                  |
+|  5432                  |
+|  sg-082963ab805c708e3  |
+|  22                    |
+|  22                    |
+|  sg-082963ab805c708e3  |
++------------------------+
+# Note: sg-082963ab805c708e3 is unicircle-sg-app; zero 0.0.0.0/0 or ::/0 rules on sg-db.
+
+=== 4. S3 Bucket Protection & CORS (unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1) ===
+{
+    "Status": "Enabled"
+}
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+{
+    "CORSRules": [
+        {
+            "ID": "unicircle-browser-presigned-uploads",
+            "AllowedHeaders": [
+                "Content-Type",
+                "Content-Length",
+                "Content-MD5",
+                "x-amz-date",
+                "x-amz-security-token",
+                "x-amz-content-sha256"
+            ],
+            "AllowedMethods": [
+                "GET",
+                "POST"
+            ],
+            "AllowedOrigins": [
+                "https://<APP_DOMAIN>"
+            ],
+            "ExposeHeaders": [
+                "ETag",
+                "x-amz-version-id"
+            ],
+            "MaxAgeSeconds": 3600
+        }
+    ]
+}
