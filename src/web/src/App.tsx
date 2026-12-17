@@ -11,6 +11,7 @@ import { ManageActivityPage } from './pages/ManageActivityPage';
 import { MyCvPage } from './pages/MyCvPage';
 import { MyRegistrationsPage } from './pages/MyRegistrationsPage';
 import { OrganizerDashboardPage } from './pages/OrganizerDashboardPage';
+import { TokensPage } from './pages/TokensPage';
 import { Link, RouterProvider } from './router';
 import { useRouter } from './useRouter';
 
@@ -141,6 +142,14 @@ function AppRoutes() {
             message="Only family organizers and admins can manage activities."
           />
         )}
+      </Layout>
+    );
+  }
+
+  if (pathname === '/tokens') {
+    return (
+      <Layout>
+        <TokensPage />
       </Layout>
     );
   }

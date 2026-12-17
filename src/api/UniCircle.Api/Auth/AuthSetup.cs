@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -10,6 +12,12 @@ namespace UniCircle.Api.Auth;
 
 /// <summary>Marks an endpoint that does not need the CSRF header (sign-in only).</summary>
 internal sealed class CsrfExemptAttribute : Attribute;
+
+/// <summary>
+/// Marks a mutating endpoint that a <c>read_only</c> bearer token may call (self-revocation
+/// via <c>POST /api/auth/logout</c>, ADR-004).
+/// </summary>
+internal sealed class AllowReadOnlyBearerAttribute : Attribute;
 
 /// <summary>
 /// Wires ADR-004 option A: cookie sessions for the SPA, role policies plus resource-based
@@ -43,8 +51,16 @@ internal static class AuthSetup
         services.AddSingleton<PasswordService>();
 
         services.AddAuthentication(DefaultScheme)
-            .AddPolicyScheme(DefaultScheme, "Cookie session (bearer tokens: Issue #70)", o =>
-                o.ForwardDefaultSelector = _ => CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddPolicyScheme(DefaultScheme, "Cookie session or Bearer API token", o =>
+                o.ForwardDefaultSelector = ctx =>
+                {
+                    var auth = ctx.Request.Headers.Authorization.ToString();
+                    return auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                        ? ApiTokenAuthHandler.SchemeName
+                        : CookieAuthenticationDefaults.AuthenticationScheme;
+                })
+            .AddScheme<AuthenticationSchemeOptions, ApiTokenAuthHandler>(
+                ApiTokenAuthHandler.SchemeName, _ => { })
             .AddCookie(o =>
             {
                 o.Cookie.Name = prefix + "unicircle-session";
@@ -77,7 +93,11 @@ internal static class AuthSetup
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
             .AddPolicy(AuthPolicies.Student, p => p.RequireRole(Roles.Student))
             .AddPolicy(AuthPolicies.OrganizerOrAdmin, p => p.RequireRole(Roles.Organizer, Roles.Admin))
-            .AddPolicy(AuthPolicies.ManageFamily, p => p.AddRequirements(new FamilyOwnerRequirement()));
+            .AddPolicy(AuthPolicies.ManageFamily, p => p.AddRequirements(new FamilyOwnerRequirement()))
+            .AddPolicy(AuthPolicies.CookieOnly, p => p
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx =>
+                    ctx.User.Identity?.AuthenticationType == CookieAuthenticationDefaults.AuthenticationScheme));
 
         services.AddRateLimiter(o =>
         {
@@ -98,7 +118,34 @@ internal static class AuthSetup
         app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.Use(EnforceBearerTokenScopeAsync);
         app.Use(RequireCsrfTokenAsync);
+    }
+
+    /// <summary>
+    /// Enforces least-privilege scopes on Bearer API tokens (ADR-005, Issue #70): a
+    /// <c>read_only</c> token may only invoke safe HTTP methods (plus self-revocation via
+    /// <c>POST /api/auth/logout</c>). Runs after authorization so 401 and cookie-only 403 come first.
+    /// </summary>
+    private static async Task EnforceBearerTokenScopeAsync(HttpContext context, RequestDelegate next)
+    {
+        if (context.User.Identity is { IsAuthenticated: true, AuthenticationType: ApiTokenAuthHandler.SchemeName })
+        {
+            var method = context.Request.Method;
+            var safe = HttpMethods.IsGet(method) || HttpMethods.IsHead(method)
+                       || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method);
+            var scope = context.User.FindFirstValue(AuthClaims.TokenScope);
+            if (!safe
+                && scope != TokenScopes.ReadWrite
+                && context.GetEndpoint()?.Metadata.GetMetadata<AllowReadOnlyBearerAttribute>() is null)
+            {
+                await ApiErrors.Forbidden("INSUFFICIENT_TOKEN_SCOPE",
+                    "This access token has read_only scope and cannot perform write operations.")
+                    .ExecuteAsync(context);
+                return;
+            }
+        }
+        await next(context);
     }
 
     /// <summary>

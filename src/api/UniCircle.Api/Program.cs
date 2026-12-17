@@ -98,6 +98,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource db, CancellationToken ct) =>
 }).AllowAnonymous();
 
 app.MapAuthEndpoints();
+app.MapTokenEndpoints();
 app.MapActivityEndpoints();
 app.MapRegistrationEndpoints();
 app.MapAttachmentEndpoints();
