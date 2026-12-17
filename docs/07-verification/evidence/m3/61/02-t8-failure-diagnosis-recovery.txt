@@ -1,0 +1,68 @@
+# Issue #61 (T8 / R8) — Failure Injection, Detection, Diagnosis & Recovery Transcript (Redacted)
+# Captured: 2026-12-17T07:39:35Z — 2026-12-17T07:40:04Z (us-east-1a)
+
+=== 1. Failure Injection (T0 = 2026-12-17T07:39:35Z) ===
+# Command on unicircle-db-ec2: sudo docker stop unicircle-db-1
+T0=2026-12-17T07:39:35Z (epoch=1797493175)
+unicircle-db-1
+
+=== 2. Detection & Diagnosis Symptoms ===
+[2026-12-17T07:39:39Z, +4s] Symptom 1 — User-facing HTTPS GET /api/activities:
+GET /api/activities -> HTTP 503
+{"error":{"code":"DATABASE_UNAVAILABLE","message":"The database is not reachable."}}
+
+[2026-12-17T07:39:39Z, +4s] Symptom 2 — App EC2 loopback http://127.0.0.1:8080/health/ready:
+{"error":{"code":"DATABASE_UNAVAILABLE","message":"The database is not reachable."}} HTTP=503
+
+[2026-12-17T07:39:41Z, +6s] Symptom 3 — App EC2 unicircle-api-1 logs (excerpt):
+         at Npgsql.NpgsqlCommand.ExecuteScalar(Boolean async, CancellationToken cancellationToken)
+         at UniCircle.Api.Activities.PostgresActivityStore.ListActivitiesAsync(...) in /src/UniCircle.Api/Activities/ActivityStore.cs:line 183
+         at UniCircle.Api.Activities.ActivityEndpoints.ListActivities(...) in /src/UniCircle.Api/Activities/ActivityEndpoints.cs:line 82
+        Exception data:
+          Severity: FATAL
+          SqlState: 57P01
+          MessageText: terminating connection due to administrator command
+          File: postgres.c
+          Line: 3286
+          Routine: ProcessInterrupts
+
+[2026-12-17T07:39:43Z, +8s] Symptom 4 — DB EC2 docker ps -a:
+NAMES            CONTAINER ID   STATUS                     PORTS
+unicircle-db-1   078d9629f1c2   Exited (0) 7 seconds ago
+
+[2026-12-17T07:39:46Z, +11s] Symptom 5 — AWS EC2 status checks still OK (proves container issue, not EC2 host failure):
+----------------------------------------------------------------------
+|                       DescribeInstanceStatus                       |
++----------------------+------------------+----------+---------------+
+|      InstanceId      | InstanceStatus   |  State   | SystemStatus  |
++----------------------+------------------+----------+---------------+
+|  i-09e81f11115a89f80 |  ok              |  running |  ok           |
+|  i-06521d3f265c044db |  ok              |  running |  ok           |
++----------------------+------------------+----------+---------------+
+
+=== 3. Recovery & Verification (T_RECOVERED = 2026-12-17T07:40:04Z) ===
+# Command on unicircle-db-ec2:
+# cd ~/unicircle && sudo EC2_DB_IP="<EC2_DB_PRIVATE_IP>" docker compose --env-file ~/.unicircle.env \
+#   -f compose.yaml -f infra/compose.ebs.yaml -f infra/compose.db-ec2.yaml up -d --wait db
+[2026-12-17T07:39:47Z, +12s] Starting recovery on unicircle-db-ec2...
+ Container unicircle-db-1  Starting
+ Container unicircle-db-1  Started
+ Container unicircle-db-1  Waiting
+ Container unicircle-db-1  Healthy
+NAMES            CONTAINER ID   STATUS                    PORTS
+unicircle-db-1   078d9629f1c2   Up 10 seconds (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp
+
+# Post-recovery App EC2 loopback /health/ready:
+{"status":"ready","database":"ok"} HTTP=200
+
+# Post-recovery HTTPS GET /api/activities (student1@example.test):
+GET /api/activities -> HTTP 200
+Recovered activities total: 2
+
+=== 4. [measured] Recovery Metrics ===
+T0=2026-12-17T07:39:35Z
+T_RECOVERED=2026-12-17T07:40:04Z
+[measured] TIME_TO_DETECT_SECONDS=4
+[measured] TIME_TO_DIAGNOSE_SECONDS=11
+[measured] RECOVERY_ACTION_DURATION_SECONDS=17
+[measured] TIME_TO_RECOVER_SECONDS=29
