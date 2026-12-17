@@ -1,0 +1,52 @@
+# Issue #58 (T5 / R4) — EBS Snapshot, Restore Volume, Read-Only Integrity Verify & Live psql Check (Redacted)
+# Captured: 2026-12-17T07:34:03Z — 2026-12-17T07:36:58Z (us-east-1a)
+# Branch: test/58-t5-live (commit 42db4b6; ShellCheck clean)
+
+=== 1. Write Sentinel File on Live /mnt/db-data (unicircle-db-ec2) ===
+# Command:
+# echo "t5-sentinel $(date -u +%FT%TZ)" | sudo tee /mnt/db-data/t5-sentinel.txt && sudo sync && sudo sha256sum /mnt/db-data/t5-sentinel.txt
+t5-sentinel 2026-12-17T07:32:56Z
+e1b77939f744a9a68c1ef73920fc0c884514ee114ccebefe210d72a9ca440a0f  /mnt/db-data/t5-sentinel.txt
+
+=== 2. Create Snapshot & Restore gp3 Volume (infra/ops/ebs_snapshot_restore.sh create) ===
+# Command: bash infra/ops/ebs_snapshot_restore.sh create
+[2026-12-17T07:34:18Z] Data volume vol-0f848abcb678c666c on DB-bearing host i-09e81f11115a89f80 (us-east-1a).
+[2026-12-17T07:34:21Z] Creating snapshot of vol-0f848abcb678c666c tagged Name=unicircle-t5-snapshot, Purpose=t5-drill...
+[2026-12-17T07:34:24Z] Created snapshot snap-0e6bec775fe519c86; waiting up to 1800s for completion...
+[2026-12-17T07:35:26Z] [measured] snapshot create + wait: 65s
+[2026-12-17T07:35:26Z] Creating gp3 restore volume from snap-0e6bec775fe519c86 in us-east-1a...
+[2026-12-17T07:35:28Z] Created restore volume vol-0eb809ee770f36129; waiting up to 900s for availability...
+[2026-12-17T07:35:30Z] [measured] restore volume create + available: 4s
+[2026-12-17T07:35:30Z] Attaching vol-0eb809ee770f36129 to i-09e81f11115a89f80 as /dev/sdg...
+[2026-12-17T07:35:34Z] T5 drill resources ready.
+
+T5 drill state (saved to infra/state.env):
+  T5_SNAPSHOT_ID = snap-0e6bec775fe519c86
+  T5_VOLUME_ID   = vol-0eb809ee770f36129 (attached to i-09e81f11115a89f80 as /dev/sdg)
+
+=== 3. Read-Only Mount & Integrity Verification (infra/ops/ebs_snapshot_restore.sh verify) ===
+# Command: bash infra/ops/ebs_snapshot_restore.sh verify
+[2026-12-17T07:36:14Z] Running read-only integrity checks for vol-0eb809ee770f36129 on the DB-bearing host...
+restored_device=/dev/nvme2n1
+restored_PG_VERSION=16
+live_PG_VERSION=16
+restored_file_count=1303
+live_file_count=1303
+e6c21e8d260fe71882debdb339d2402a2ca7648529bc2303f48649bce0380017  /mnt/t5-restore/postgres/PG_VERSION
+e6c21e8d260fe71882debdb339d2402a2ca7648529bc2303f48649bce0380017  /mnt/db-data/postgres/PG_VERSION
+e1b77939f744a9a68c1ef73920fc0c884514ee114ccebefe210d72a9ca440a0f  /mnt/t5-restore/t5-sentinel.txt
+e1b77939f744a9a68c1ef73920fc0c884514ee114ccebefe210d72a9ca440a0f  /mnt/db-data/t5-sentinel.txt
+t5_sentinel_sha256_match=YES (e1b77939f744a9a68c1ef73920fc0c884514ee114ccebefe210d72a9ca440a0f)
+[2026-12-17T07:36:18Z] Verify complete. Confirm the PG_VERSION (and t5-sentinel.txt, if present) checksums match and file counts are consistent.
+
+=== 4. Read-Only Live DB Check for T3 Persistence Sentinel Row ===
+# Command: sudo docker exec -i unicircle-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+# SQL: SELECT id, title, status FROM activities WHERE title LIKE 'T3 persistence sentinel%';
+                  id                  |                    title                     |  status
+--------------------------------------+----------------------------------------------+-----------
+ 999ceb58-2398-40aa-9bc2-b56eee32e44c | T3 persistence sentinel 2026-12-17T07:22:57Z | published
+(1 row)
+
+=== 5. ShellCheck Validation of Updated Script ===
+# Command: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:stable infra/ops/ebs_snapshot_restore.sh
+(exit 0 — zero warnings or errors)

@@ -1,0 +1,34 @@
+# Issue #58 (T5 / R4) — Drill Resource Cleanup, Orphan Audit & Sentinel Removal (Redacted)
+# Captured: 2026-12-17T07:36:58Z — 2026-12-17T07:37:47Z (us-east-1)
+
+=== 1. Cleanup T5 Restore Volume & Snapshot (infra/ops/ebs_snapshot_restore.sh cleanup) ===
+# Command: bash infra/ops/ebs_snapshot_restore.sh cleanup
+[2026-12-17T07:36:58Z] Detaching vol-0eb809ee770f36129 from i-09e81f11115a89f80...
+[2026-12-17T07:37:02Z] Waiting up to 900s for vol-0eb809ee770f36129 to become available...
+[2026-12-17T07:37:04Z] Deleting restore volume vol-0eb809ee770f36129...
+[2026-12-17T07:37:09Z] Deleting snapshot snap-0e6bec775fe519c86...
+[2026-12-17T07:37:11Z] T5 cleanup complete; state keys cleared.
+
+=== 2. Orphan Audit (infra/ops/verify_no_orphans.sh --allow-running) ===
+# Command: bash infra/ops/verify_no_orphans.sh --allow-running
+Orphan audit — Project=CSE363, region=us-east-1, mode=allow-running
+
+| Resource                   | Count | IDs (redacted) |
+| EC2 instances              |     2 | i-06521d3f265c044db i-09e81f11115a89f80 |
+| EBS volumes                |     3 | vol-01280f09b6b4b676a vol-0464a0f5ab491978a vol-0f848abcb678c666c |
+| EBS snapshots (self)       |     0 | <none> |
+| Elastic IPs                |     0 | <none> |
+| Network interfaces         |     0 | <none> |
+| VPC                        |     1 | vpc-04ead064ffb627d72 |
+| S3 buckets                 |     1 | unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1 |
+| VPC endpoints              |     1 | vpce-08862f8971d304a28 |
+| T5 restore volumes         |     0 | <none> |
+| T5 snapshots               |     0 | <none> |
+
+Ignored 7 non-CSE363 resource(s) in us-east-1 (count only; no names or IDs printed).
+Allow-running mode: live instances, data volume, bucket and VPC are expected; only T5 leftovers and Elastic IPs count as orphans.
+RESULT: PASS — no orphaned CSE363 resources remain in us-east-1.
+
+=== 3. Remove Temporary Sentinel File from Live /mnt/db-data ===
+# Command: sudo rm -f /mnt/db-data/t5-sentinel.txt && ls -la /mnt/db-data/t5-sentinel.txt
+ls: cannot access '/mnt/db-data/t5-sentinel.txt': No such file or directory
