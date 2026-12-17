@@ -470,7 +470,7 @@ cf_call GET "/zones?name=${CF_ZONE_NAME}&per_page=50" "zone lookup for ${CF_ZONE
 if ! ZONE_ID="$(parse_zone_id "${RESPONSE}" "${CF_ZONE_NAME}")"; then
   die "No Cloudflare zone named '${CF_ZONE_NAME}' was found for this token. Check CF_ZONE_NAME (the zone must already be active in the account that owns CF_API_TOKEN)."
 fi
-log "Found Cloudflare zone ${CF_ZONE_NAME} (${ZONE_ID})."
+log "Found Cloudflare zone ${CF_ZONE_NAME}."
 
 # --- 2. Look up the existing A record for APP_DOMAIN ---
 
@@ -532,7 +532,7 @@ else
 fi
 
 if [[ "${DRY_RUN}" == true ]]; then
-  printf 'DRY RUN (zone %s, id %s): %s. No changes sent to Cloudflare.\n' "${CF_ZONE_NAME}" "${ZONE_ID}" "${plan}"
+  printf 'DRY RUN (zone %s): %s. No changes sent to Cloudflare.\n' "${CF_ZONE_NAME}" "${plan}"
   exit 0
 fi
 
