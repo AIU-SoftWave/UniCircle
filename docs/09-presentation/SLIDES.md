@@ -77,8 +77,8 @@ Hand-off: "Here is the shape of the deployment."
 
 <!--
 Owner: Ahmed Saleh (@AbooSalh) · target 60 s
-Say: "Two EC2 hosts in us-east-1a: the app host in the public subnet runs Caddy 2 and the .NET 10 API; the DB host in the private subnet runs PostgreSQL 16 on a dedicated gp3 volume. There is no NAT Gateway and no Elastic IP. Both hosts use LabInstanceProfile."
-Numbers: 2 EC2 hosts, 2 subnets, 0 NAT Gateways, 0 Elastic IPs [measured]. Source: docs/07-verification/M3_FINAL_DEPLOYMENT.md.
+Say: "Two EC2 hosts in us-east-1a: the app host in the public subnet runs Caddy 2 and the .NET 10 API; the DB host in the private subnet runs PostgreSQL 16 on a dedicated gp3 volume. There is no NAT Gateway and no Elastic IP. Both hosts use LabInstanceProfile. The API reaches S3 over HTTPS through the internet gateway; only the private DB host's route table uses the S3 gateway endpoint."
+Numbers: 2 EC2 hosts, 2 subnets, 0 NAT Gateways, 0 Elastic IPs [measured]. Source: docs/07-verification/M3_FINAL_DEPLOYMENT.md; infra/vpc/provision_vpc.sh (the endpoint is attached to the private route table only).
 Hand-off: "Sondous, the two workflows and the live demo."
 -->
 

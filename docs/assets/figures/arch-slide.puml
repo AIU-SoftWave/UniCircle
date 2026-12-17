@@ -9,7 +9,7 @@
 ' (see arch-report.puml).
 '
 ' Size rule (brief §7): label pt at 300.7 mm = f x 852.4 / W; keep W <= 47 x f.
-' Measured at scale 1: W = 1051 px, f = 24 px -> 19.5 pt (limit 1128 px).
+' Measured at scale 1: W = 1120 px, f = 24 px -> 18.3 pt (limit 1128 px).
 ' `scale 3551 width` sets the PNG to 3551 px = 300 dpi at 300.7 mm (height
 ' 107 mm). Strokes: 2 px -> 1.62 pt, request path 3 px -> 2.43 pt (floor 1.5).
 ' Routing is polyline, not ortho: Graphviz ortho misplaces edge labels.
@@ -42,23 +42,24 @@ skinparam frame {
   FontStyle plain
 }
 rectangle "Browser" as user
-rectangle "Cloudflare DNS" as dns
+rectangle "DNS" as dns
 frame "App EC2, public\nLabInstanceProfile" as app {
   rectangle "Caddy" as caddy
   rectangle "API" as api
 }
 frame "DB EC2, private" as db {
-  rectangle "PostgreSQL 16\non EBS" as pg
+  rectangle "PostgreSQL\non EBS" as pg
 }
-rectangle "S3 gateway" as gw
-rectangle "S3 bucket" as s3
+rectangle "S3 GW" as gw
+rectangle "S3" as s3
 user -[#1F3A5F,thickness=2]-> dns : looks\nup
 user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
 caddy -[#1F3A5F,thickness=3]-> api : proxies
 api -[#1F3A5F,thickness=3]-> pg : queries
-' single dash: same rank, so the S3 branch hangs below the API. The
-' presigned edge leaves downward (-down->) so its label clears "stores".
-api -> gw : stores
+' The API runs on the public host, so it reaches S3 through the IGW;
+' only the private DB host uses the S3 gateway endpoint.
+api -> s3 : presigns / stores
+db -> gw : dnf / backups
 gw --> s3 : routes
 user -down-> s3 : uploads via\npresigned URL
 @enduml
