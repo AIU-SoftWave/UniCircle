@@ -1,0 +1,53 @@
+# Issue #62 (R8) — Strict Post-Teardown Zero-Orphan Audit & Independent AWS Checks (Redacted)
+# Captured: 2026-12-17T07:50:32Z — 2026-12-17T07:51:11Z (us-east-1)
+
+=== 1. Strict Zero-Orphan Audit (infra/ops/verify_no_orphans.sh) ===
+# Command: bash infra/ops/verify_no_orphans.sh
+Orphan audit — Project=CSE363, region=us-east-1, mode=strict
+
+| Resource                   | Count | IDs (redacted) |
+| EC2 instances              |     0 | <none> |
+| EBS volumes                |     0 | <none> |
+| EBS snapshots (self)       |     0 | <none> |
+| Elastic IPs                |     0 | <none> |
+| Network interfaces         |     0 | <none> |
+| VPC                        |     0 | <none> |
+| S3 buckets                 |     0 | <none> |
+| VPC endpoints              |     0 | <none> |
+| T5 restore volumes         |     0 | <none> |
+| T5 snapshots               |     0 | <none> |
+
+Ignored 5 non-CSE363 resource(s) in us-east-1 (count only; no names or IDs printed).
+RESULT: PASS — no orphaned CSE363 resources remain in us-east-1.
+
+=== 2. Independent AWS CLI Empty-State Confirmations ===
+# aws ec2 describe-volumes --region us-east-1 --filters "Name=tag:Project,Values=CSE363" --query 'Volumes[].VolumeId' --output json
+[]
+
+# aws ec2 describe-snapshots --region us-east-1 --owner-ids self --filters "Name=tag:Project,Values=CSE363" --query 'Snapshots[].SnapshotId' --output json
+[]
+
+# aws ec2 describe-addresses --region us-east-1 --filters "Name=tag:Project,Values=CSE363" (verified via verify_no_orphans.sh above: 0 CSE363 EIPs; 1 unrelated non-CSE363 EIP ignored)
+
+# aws s3api head-bucket --bucket unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1 --region us-east-1
+aws: [ERROR]: An error occurred (404) when calling the HeadBucket operation: Not Found
+head-bucket exited non-zero as expected (Not Found)
+
+# aws ec2 describe-vpcs --region us-east-1 --filters "Name=tag:Project,Values=CSE363" --query 'Vpcs[].VpcId' --output json
+[]
+
+=== 3. Non-CSE363 Baseline Unchanged & Key Pair Preserved ===
+# aws ec2 describe-instances --region us-east-1 --filters "Name=tag:Project,Values=Aspirra" --query 'Reservations[].Instances[].State.Name' --output json
+[
+    "running"
+]
+# (Matches pre-teardown baseline: 1 running instance, completely untouched.)
+
+# aws ec2 describe-key-pairs --region us-east-1 --key-names unicircle-key --query 'KeyPairs[].KeyName' --output json
+[
+    "unicircle-key"
+]
+
+=== 4. Local State File Cleared for Fresh Redeploy ===
+# : > ~/.config/unicircle/state.env && chmod 600 ~/.config/unicircle/state.env
+state.env bytes: 0

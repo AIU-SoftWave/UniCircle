@@ -57,7 +57,7 @@ fi
 AWS_REGION="${AWS_REGION:-us-east-1}"
 PROJECT_TAG="${PROJECT_TAG:-CSE363}"
 
-if ! command -v aws >/dev/null 2>&1 || ! aws --version 2>&1 | grep -q '^aws-cli/2\.'; then
+if ! command -v aws >/dev/null 2>&1 || [[ "$(aws --version 2>&1)" != aws-cli/2.* ]]; then
   die "AWS CLI v2 is required."
 fi
 if [[ "${AWS_REGION}" != "us-east-1" && "${AWS_REGION}" != "us-west-2" ]]; then
@@ -176,7 +176,7 @@ else
   RTB_IDS="$(aws ec2 describe-route-tables \
     --region "${AWS_REGION}" \
     --filters "Name=vpc-id,Values=${VPC_ID}" \
-    --query 'RouteTables[?!Associations[?Main==`true`]].RouteTableId' --output text)"
+    --query 'RouteTables[?length(Associations[?Main==`true`])==`0`].RouteTableId' --output text)"
 
   if [[ -n "${RTB_IDS}" && "${RTB_IDS}" != "None" ]]; then
     read -r -a RTB_ARR <<< "${RTB_IDS}"
