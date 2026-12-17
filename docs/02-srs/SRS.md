@@ -410,9 +410,12 @@ RBAC and ownership implemented in `#47`, bearer tokens in `#70`):
   `Authorization: Bearer <token>`. They are created, listed and revoked
   through `/api/auth/tokens` with a cookie session only, so a token
   cannot create new tokens. Only the SHA-256 hash is stored, expiry is
-  at most 30 days, and each token can be revoked on its own. A token
-  acts with its owner's current role, so the MCP server never needs a
-  shared admin key.
+  at most 30 days, and each token can be revoked on its own. Each
+  `api_tokens` row carries a `scope` (`read_only` | `read_write`,
+  `ADR-005`) so `read_only` tokens are rejected with
+  `403 INSUFFICIENT_TOKEN_SCOPE` on mutating endpoints. A token acts
+  with its owner's current role within its scope, so the MCP server
+  never needs a shared admin key.
 - **Authorization:** role policies (Student, Organizer/Admin) plus
   resource-based ownership checks on `student_families.organizer_id`,
   `registrations.student_id` and `attachments.uploaded_by` on every
@@ -465,9 +468,9 @@ Mandatory architectural constraints for all M4 MCP tools:
 | :--- | :--- | :--- | :---: |
 | `search_activities` | `GET /api/activities` | Student / Organizer / Admin (`read_only` or `read_write`) | No |
 | `get_activity_availability` | `GET /api/activities/{activityId}` | Student / Organizer / Admin (`read_only` or `read_write`) | No |
-| `list_my_registrations` | `GET /api/users/me/registrations` | Student / Organizer / Admin (`read_only` or `read_write`) | No |
+| `list_my_registrations` | `GET /api/users/me/registrations` | Student (`read_only` or `read_write`) | No |
 | `register_for_activity` | `POST /api/activities/{activityId}/registrations` | Student (`read_write` only) | Yes |
-| `cancel_registration` | `DELETE /api/registrations/{registrationId}` | Student owner / Admin (`read_write` only) | Yes |
+| `cancel_registration` | `DELETE /api/registrations/{registrationId}` | Student owner (`read_write` only) | Yes |
 
 ---
 
