@@ -1,0 +1,7 @@
+15:		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; font-src 'self'; connect-src 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; form-action 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+15:		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' da
+ Container unicircle-api-1  Waiting
+ Container unicircle-api-1  Healthy
+ Container unicircle-proxy-1  Starting
+ Container unicircle-proxy-1  Started
+error while interpolating services.api.environment.DB_HOST: required variable EC2_DB_IP is missing a value: set EC2_DB_IP to the private DB host address

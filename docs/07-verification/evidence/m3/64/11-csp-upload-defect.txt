@@ -1,0 +1,14 @@
+CONSOLE error The source list for the Content Security Policy directive 'img-src' contains an invalid source: 'https://*.s3.*.amazonaws.com'. It will be ignored.
+CONSOLE error The source list for the Content Security Policy directive 'connect-src' contains an invalid source: 'https://*.s3.*.amazonaws.com'. It will be ignored.
+CONSOLE error The source list for the Content Security Policy directive 'form-action' contains an invalid source: 'https://*.s3.*.amazonaws.com'. It will be ignored.
+RESP 401 https://<APP_DOMAIN>/api/users/me
+CONSOLE error Failed to load resource: the server responded with a status of 401 ()
+REQFAIL https://<APP_DOMAIN>/api/activities net::ERR_ABORTED
+REQFAIL https://<APP_DOMAIN>/api/student-families net::ERR_ABORTED
+CONSOLE error The source list for the Content Security Policy directive 'img-src' contains an invalid source: 'https://*.s3.*.amazonaws.com'. It will be ignored.
+CONSOLE error The source list for the Content Security Policy directive 'connect-src' contains an invalid source: 'https://*.s3.*.amazonaws.com'. It will be ignored.
+CONSOLE error The source list for the Content Security Policy directive 'form-action' contains an invalid source: 'https://*.s3.*.amazonaws.com'. It will be ignored.
+CONSOLE error Refused to connect to 'https://<S3_BUCKET_NAME>.s3.us-east-1.amazonaws.com/' because it violates the following Content Security Policy directive: "connect-src 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com".
+
+CONSOLE error Refused to connect to 'https://<S3_BUCKET_NAME>.s3.us-east-1.amazonaws.com/' because it violates the document's Content Security Policy.
+NOTICE: UniCircle | Activities | Organizer Studio | New Activity | organizer1@example.test | Organizer | Sign out | ← Back to Organizer Studio | Manage: Synthetic M3 Fresh-Clone Workshop |  | Synthetic Cultural Club · Status: published · ID: ed84712c-913d-475b-ba99-e8e924505998 |  | Public View | Capacity Snapshot | 0 / 55 seats taken | 55 left | Edit or Archive Activity | Title | Starts At | Ends At | Venue | Seat Capacity | Save Changes | Archive Activity | Versioned Poster & Rulebook Upload |  | Files upload directly to private Amazon S3 via short-lived presigned POST and are confirmed with HeadObject. Re-uploading creates a new S3 version on the stable key. |  | Failed to fetch |  | Attachment Type | Poster (PNG/JPEG, max 5 MB) | Rulebook (PDF, max 10 MB) | File | Upload poster |  | No confirmed posters or rulebooks yet. |  | Attendee Roster Export (CSV) |  | Generates a CSV of currently registered attendees in private Amazon S3 and opens a short-lived presigned download URL. |  | Export roster (CSV) | UniCircle Student Activity Hub — CSE363 Cloud Computing | Synthetic demo data only

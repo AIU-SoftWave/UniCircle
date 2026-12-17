@@ -1,0 +1,20 @@
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+Loaded image: postgres:16-alpine
+Cloning into '/home/ec2-user/unicircle'...
+ Network unicircle_data_net  Creating
+ Network unicircle_data_net  Created
+ Volume unicircle_ec2_db_data  Creating
+ Volume unicircle_ec2_db_data  Created
+ Container unicircle-db-1  Creating
+ Container unicircle-db-1  Created
+ Container unicircle-db-1  Starting
+ Container unicircle-db-1  Started
+ Container unicircle-db-1  Waiting
+ Container unicircle-db-1  Healthy
+NAME             IMAGE                COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+unicircle-db-1   postgres:16-alpine   "docker-entrypoint.s…"   db        12 seconds ago   Up 10 seconds (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp

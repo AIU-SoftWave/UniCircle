@@ -1,0 +1,21 @@
+[2026-12-17T07:57:55Z] Validating AWS STS credentials and EC2 key pair (unicircle-key) in us-east-1...
+[2026-12-17T07:57:58Z] Resolving latest Amazon Linux 2023 x86_64 AMI from SSM Parameter Store...
+[2026-12-17T07:57:59Z] Resolved AL2023_AMI_ID = ami-0b371e9137cb26847
+[2026-12-17T07:58:01Z] Launching unicircle-app-ec2 (t3.small, CpuCredits=standard, IMDSv2, LabInstanceProfile)...
+[2026-12-17T07:58:03Z] Launched unicircle-app-ec2: i-07c5e57cd160e06a7
+[2026-12-17T07:58:05Z] Launching unicircle-db-ec2 (t3.micro, private subnet, NO public IP, IMDSv2, AMI=ami-0b371e9137cb26847)...
+[2026-12-17T07:58:07Z] Launched unicircle-db-ec2: i-064f25d6300fcb4eb
+[2026-12-17T07:58:07Z] Waiting for instance-running on: i-07c5e57cd160e06a7 i-064f25d6300fcb4eb...
+[2026-12-17T07:58:24Z] [measured] unicircle-app-ec2 reached instance-running in 23s
+[2026-12-17T07:58:24Z] [measured] unicircle-db-ec2 reached instance-running in 19s
+[2026-12-17T07:58:24Z] Waiting for instance-status-ok (2/2 status checks) on: i-07c5e57cd160e06a7 i-064f25d6300fcb4eb...
+[2026-12-17T08:00:58Z] [measured] unicircle-app-ec2 reached instance-status-ok in 177s
+[2026-12-17T08:00:58Z] [measured] unicircle-db-ec2 reached instance-status-ok in 173s
+[2026-12-17T08:01:04Z] EC2 provisioning complete. State saved to /tmp/unicircle-fresh/infra/state.env:
+  DEPLOY_MODE     = 2-ec2
+  AL2023_AMI_ID   = ami-0b371e9137cb26847
+  APP_INSTANCE_ID = i-07c5e57cd160e06a7 (t3.small)
+  APP_PUBLIC_IP   = <EC2_APP_PUBLIC_IP>
+  APP_PRIVATE_IP  = <EC2_APP_PRIVATE_IP>
+  DB_INSTANCE_ID  = i-064f25d6300fcb4eb
+  DB_PRIVATE_IP   = <EC2_DB_PRIVATE_IP>

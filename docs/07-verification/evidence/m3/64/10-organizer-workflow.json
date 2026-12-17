@@ -1,0 +1,13 @@
+{
+  "steps": [
+    "01_organizer_signed_in.png",
+    "02_activity_created.png",
+    "03_capacity_edited.png",
+    "04_poster_uploaded.png",
+    "05_roster_exported.png",
+    "06_activity_archived.png"
+  ],
+  "activity_id": "10d6791a-783e-4421-9738-884ad48cea2c",
+  "student_registered": true,
+  "roster_status": 200
+}
