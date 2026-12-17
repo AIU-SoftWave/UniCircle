@@ -130,7 +130,7 @@ database, while binary file contents are stored in private Amazon S3.
 | **student_families** | `id (PK)`, `organizer_id (FK → users.id)`, `name`, `category`, `created_at`, `updated_at` | One lead organizer manages multiple student families; one student family has multiple activities. A `family_managers` join table is a future extension if co-organizers are needed. |
 | **activities** | `id (PK)`, `student_family_id (FK → student_families.id)`, `organizer_id (FK → users.id)`, `title`, `starts_at`, `ends_at`, `venue`, `seat_capacity`, `status`, `created_at`, `updated_at` | Each activity belongs to one student family and one organizer. An activity can have multiple registrations and attachments. |
 | **registrations** | `id (PK)`, `activity_id (FK → activities.id)`, `student_id (FK → users.id)`, `status`, `registered_at`, `cancelled_at` | Each registration belongs to one student and one activity. A unique constraint on `(activity_id, student_id)` prevents duplicate registration records. |
-| **api_tokens** | `id (PK)`, `user_id (FK → users.id)`, `name`, `token_hash (UNIQUE)`, `created_at`, `expires_at`, `last_used_at`, `revoked_at` | Per-user personal bearer tokens for the M4 MCP server (`ADR-004`). Only the SHA-256 hash is stored; a user can hold several tokens and revoke each one separately. |
+| **api_tokens** | `id (PK)`, `user_id (FK → users.id)`, `name`, `scope`, `token_hash (UNIQUE)`, `created_at`, `expires_at`, `last_used_at`, `revoked_at` | Per-user personal bearer tokens for the M4 MCP server (`ADR-004`, `ADR-005`). Only the SHA-256 hash is stored; `scope` is `read_only` or `read_write`; a user can hold several tokens and revoke each one separately. |
 | **attachments** | `id (PK)`, `uploaded_by (FK → users.id)`, `activity_id (FK, nullable)`, `registration_id (FK, nullable)`, `file_type`, `s3_object_key`, `s3_version_id`, `upload_status`, `original_filename`, `content_type`, `size_bytes`, `created_at`, `confirmed_at` | Each attachment records its uploader and may be associated with an activity or registration (a CV may optionally link to a registration). The binary file is stored in S3. |
 
 **Allowed values and constraints (proposed):**
@@ -410,9 +410,12 @@ RBAC and ownership implemented in `#47`, bearer tokens in `#70`):
   `Authorization: Bearer <token>`. They are created, listed and revoked
   through `/api/auth/tokens` with a cookie session only, so a token
   cannot create new tokens. Only the SHA-256 hash is stored, expiry is
-  at most 30 days, and each token can be revoked on its own. A token
-  acts with its owner's current role, so the MCP server never needs a
-  shared admin key.
+  at most 30 days, and each token can be revoked on its own. Each
+  `api_tokens` row carries a `scope` (`read_only` | `read_write`,
+  `ADR-005`) so `read_only` tokens are rejected with
+  `403 INSUFFICIENT_TOKEN_SCOPE` on mutating endpoints. A token acts
+  with its owner's current role within its scope, so the MCP server
+  never needs a shared admin key.
 - **Authorization:** role policies (Student, Organizer/Admin) plus
   resource-based ownership checks on `student_families.organizer_id`,
   `registrations.student_id` and `attachments.uploaded_by` on every
@@ -452,18 +455,22 @@ The API shall use appropriate HTTP status codes, including:
 
 ---
 
-## 6. Optional Bonus: MCP Tool Contracts (Deferred to `ADR-005`)
+## 6. Optional Bonus: MCP Tool Contracts (`ADR-005`)
 
-> **Status:** Deferred until Core (`M3`) is stable and `ADR-005` is approved.
+> **Status:** Approved in [`ADR-005`](../04-adr/ADR-005-remote-mcp-server.md) (`Accepted`, 2026-12-17); implementation and verification tracked under M4 Bonus.
 
-Mandatory architectural constraints for any M4 MCP tools:
-1. **Per-User Bearer Token Auth:** Every tool call carries a per-user Bearer token validated against the backend identity/role model. The Core API supports this through the personal API tokens defined in `ADR-004` (SRS §5.2); `ADR-005` may narrow token scopes.
-2. **Backend HTTP API Only:** MCP server communicates solely with the HTTP API endpoints in Section 5—**zero direct database connections**.
-3. **Untrusted Input/Output Handling:** Strict schema validation on inputs; treat external/tool outputs as untrusted data to defend against prompt injection.
+Mandatory architectural constraints for all M4 MCP tools:
+1. **Per-User Scoped Bearer Token Auth:** Every `/mcp` request carries a per-user Bearer token (`uc_pat_<random>`, `ADR-004`) forwarded to the Backend HTTP API; missing/invalid/expired/revoked tokens return `401`. Tokens carry an explicit `scope` (`read_only` | `read_write`, `ADR-005`); `read_only` tokens calling mutating endpoints return `403 INSUFFICIENT_TOKEN_SCOPE`.
+2. **Backend HTTP API Only:** The dedicated `mcp` container (`src/mcp`, `app_net` only) communicates solely with the HTTP API endpoints in Section 5—**zero direct database connections**, zero DB drivers, and no `data_net` attachment.
+3. **Untrusted Input/Output Handling & Audit Logging:** Strict server-side `zod` schema validation on all inputs (UUIDs, bounded lengths, `additionalProperties: false`), bounded timeouts/payload caps, rate limiting, untrusted-output framing to defend against prompt injection, and redacted audit logs (`timestamp`, synthetic `caller_id`, `tool_name`, `status`, `latency_ms`—never tokens).
 
-| Tool Name (TBD in `ADR-005`) | Mapped HTTP Endpoint | Required Role | Mutating? |
+| Tool Name | Mapped HTTP Endpoint | Required Role & Token Scope | Mutating? |
 | :--- | :--- | :--- | :---: |
-| *[TBD]* | *[TBD]* | *[TBD]* | *[Yes/No]* |
+| `search_activities` | `GET /api/activities` | Student / Organizer / Admin (`read_only` or `read_write`) | No |
+| `get_activity_availability` | `GET /api/activities/{activityId}` | Student / Organizer / Admin (`read_only` or `read_write`) | No |
+| `list_my_registrations` | `GET /api/users/me/registrations` | Student (`read_only` or `read_write`) | No |
+| `register_for_activity` | `POST /api/activities/{activityId}/registrations` | Student (`read_write` only) | Yes |
+| `cancel_registration` | `DELETE /api/registrations/{registrationId}` | Student owner (`read_write` only) | Yes |
 
 ---
 
@@ -490,7 +497,7 @@ Mandatory architectural constraints for any M4 MCP tools:
 | `NFR-06` | `R6` | `ADR-000` | `compose.yaml`, `infra/compose.app-ec2.yaml`, `infra/compose.db-ec2.yaml`, `infra/compose.ebs.yaml`, `src/api/Dockerfile`, `src/web/Dockerfile`, `infra/caddy/Dockerfile` | `T2` **`PASS`** ([`M3_T2_CONTAINER_COOPERATION.md`](../07-verification/M3_T2_CONTAINER_COOPERATION.md), [`M3_DOCKER_IMAGE_IMPROVEMENTS.md`](../07-verification/M3_DOCKER_IMAGE_IMPROVEMENTS.md)), `T3` **`PASS`** ([`M3_T3_PERSISTENCE.md`](../07-verification/M3_T3_PERSISTENCE.md)), `T8` **`PASS`** ([`M3_T8_FAILURE_RECOVERY.md`](../07-verification/M3_T8_FAILURE_RECOVERY.md)) |
 | `NFR-07` | `R7` | `ADR-003` | `infra/vpc/provision_vpc.sh`, `infra/ec2/provision_ec2.sh`, `infra/ec2/manage_instances.sh`, `infra/storage/provision_storage.sh`, `infra/ops/t7_cli_demo.sh`, `infra/ops/verify_no_orphans.sh`, `infra/teardown.sh` | `T7` **`PASS`** ([`M3_T7_AWS_CLI_AUTOMATION.md`](../07-verification/M3_T7_AWS_CLI_AUTOMATION.md) — 7 ops across EC2/EBS/S3, ShellCheck-clean, error handling verified) |
 | `NFR-08` | `R8` | `ADR-001`, `ADR-003` | `src/api/UniCircle.Api/Program.cs`, `infra/teardown.sh`, `infra/storage/teardown_storage.sh`, `infra/ops/verify_no_orphans.sh`, `docs/06-operations/COST_ESTIMATE.md` | `T2` **`PASS`** ([`M3_T2_CONTAINER_COOPERATION.md`](../07-verification/M3_T2_CONTAINER_COOPERATION.md)), `T7` **`PASS`** ([`M3_T7_AWS_CLI_AUTOMATION.md`](../07-verification/M3_T7_AWS_CLI_AUTOMATION.md)), `T8` **`PASS`** ([`M3_T8_FAILURE_RECOVERY.md`](../07-verification/M3_T8_FAILURE_RECOVERY.md)), teardown **`PASS`** ([`COST_ESTIMATE.md` §6.5](../06-operations/COST_ESTIMATE.md#65-ordered-cleanup-checklist-and-executed-teardown-evidence)) |
-| `Bonus` | `M4` | `ADR-005` *(Deferred)*, `ADR-004` *(bearer tokens not yet implemented — `#70`)* | *Not yet implemented (deferred until Core M3 is complete)* | `Bonus 1–4` *(deferred to M4)* |
+| `Bonus` | `M4` | [`ADR-005`](../04-adr/ADR-005-remote-mcp-server.md) *(Accepted)*, `ADR-004` *(bearer tokens & scopes tracked in `#70`)* | *MCP server & agent implementation tracked under M4* | `Bonus 1–4` *(tracked in M4)* |
 
 `T1` is the end-to-end reachability/workflow test for every functional
 requirement. `T2` additionally covers the container-to-container path
