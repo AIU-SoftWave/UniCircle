@@ -1,186 +1,144 @@
 @startuml
-!include <awslib14/AWSCommon>
-!include <awslib14/Groups/AWSCloud>
-!include <awslib14/Groups/VPC>
-!include <awslib14/Groups/PublicSubnet>
-!include <awslib14/Groups/PrivateSubnet>
-!include <awslib14/Groups/EC2InstanceContents>
-!include <awslib14/General/Users>
-!include <awslib14/General/Client>
-!include <awslib14/General/Genericdatabase>
-!include <awslib14/NetworkingContentDelivery/VPCInternetGateway>
-!include <awslib14/NetworkingContentDelivery/VPCEndpoints>
-!include <awslib14/Storage/SimpleStorageServiceBucket>
-!include <awslib14/Storage/ElasticBlockStoreVolume>
-!include <awslib14/Storage/ElasticBlockStoreSnapshot>
-!include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
-!include <awslib14/ManagementGovernance/CloudWatch>
-
-left to right direction
-hide stereotype
-
+top to bottom direction
 skinparam shadowing false
 skinparam defaultFontName Segoe UI
 skinparam backgroundColor #FFFFFF
-skinparam roundcorner 8
-skinparam padding 6
-skinparam nodesep 22
-skinparam ranksep 32
 skinparam ArrowColor #334155
 skinparam ArrowFontColor #1E293B
 skinparam ArrowFontSize 11
+skinparam nodesep 22
+skinparam ranksep 28
+skinparam roundcorner 8
+skinparam padding 6
 
-' Official AWS Category Colors (C4-Deployment Flat Styling)
-skinparam rectangle<<AWSCloudGroup>> {
-  BorderColor #232F3E
+skinparam rectangle {
   BackgroundColor #FFFFFF
-  FontColor #232F3E
+  BorderColor #64748B
+  FontColor #0F172A
 }
-skinparam rectangle<<VPCGroup>> {
-  BorderColor #8C4FFF
-  BackgroundColor #F8F5FF
-  FontColor #5B21B6
-}
-skinparam rectangle<<PublicSubnetGroup>> {
-  BorderColor #248814
-  BackgroundColor #F2F8F0
-  FontColor #166534
-}
-skinparam rectangle<<PrivateSubnetGroup>> {
-  BorderColor #0073BB
-  BackgroundColor #F0F7FC
-  FontColor #075985
-}
-skinparam rectangle<<EC2InstanceContentsGroup>> {
-  BorderColor #ED7100
+skinparam node {
   BackgroundColor #FFF7EE
-  FontColor #9A3412
+  BorderColor #ED7100
+  FontColor #0F172A
 }
-skinparam rectangle<<Users>> {
-  BorderColor #232F3E
+skinparam component {
   BackgroundColor #FFFFFF
+  BorderColor #2563EB
   FontColor #0F172A
 }
-skinparam rectangle<<Client>> {
-  BorderColor #6D28D9
-  BackgroundColor #F5F3FF
-  FontColor #0F172A
-}
-skinparam rectangle<<VPCInternetGateway>> {
-  BorderColor #8C4FFF
-  BackgroundColor #F6F2FF
-  FontColor #0F172A
-}
-skinparam rectangle<<VPCEndpoints>> {
-  BorderColor #8C4FFF
-  BackgroundColor #F6F2FF
-  FontColor #0F172A
-}
-skinparam rectangle<<Genericdatabase>> {
-  BorderColor #3B48CC
+skinparam database {
   BackgroundColor #F2F4FC
+  BorderColor #3B48CC
   FontColor #0F172A
 }
-skinparam rectangle<<SimpleStorageServiceBucket>> {
-  BorderColor #3F8624
+skinparam storage {
   BackgroundColor #F1F8EE
-  FontColor #0F172A
-}
-skinparam rectangle<<ElasticBlockStoreVolume>> {
   BorderColor #3F8624
-  BackgroundColor #F1F8EE
   FontColor #0F172A
 }
-skinparam rectangle<<ElasticBlockStoreSnapshot>> {
-  BorderColor #3F8624
-  BackgroundColor #F1F8EE
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
   FontColor #0F172A
 }
-skinparam rectangle<<IdentityandAccessManagement>> {
-  BorderColor #DD344C
-  BackgroundColor #FDF2F4
-  FontColor #0F172A
-}
-skinparam rectangle<<CloudWatch>> {
-  BorderColor #DD344C
-  BackgroundColor #FDF2F4
+skinparam cloud {
+  BackgroundColor #FFF7ED
+  BorderColor #EA580C
   FontColor #0F172A
 }
 
-title UniCircle — High-Level Cloud Architecture (2-EC2 Isolation + Optional M4 AI/MCP Bonus)
+title UniCircle — M4 Bonus Architecture (Remote MCP Server & In-App AI Agent)\n2-EC2 AWS VPC Topology · 3 MCP Clients · Per-User Scoped Auth Boundaries (ADR-005, ADR-006, ADR-007)
 
 together {
-  Users(endUser, "End User", "Student / Organizer", "Web Browser")
-  Client(aiClients, "Optional M4 AI Clients", "AI Agent & Claude / Codex", "Per-User Bearer Auth")
+  cloud "Cloudflare DNS-Only (ADR-006)\nproxied=false, TTL 60\n<APP_DOMAIN> -> <EC2_APP_PUBLIC_IP>\n(infra/dns/update_dns.sh)" as cfDns
+  actor "1. Codex MCP Client\n~/.codex/config.toml\nbearer_token_env_var = UNICIRCLE_MCP_TOKEN\nHTTPS :443 -> https://<APP_DOMAIN>/mcp" as codex #F5F3FF;line:6D28D9
+  actor "2. Claude (Custom Connector)\nHTTPS :443 -> https://<APP_DOMAIN>/mcp\nFixed Header:\nAuthorization: Bearer <token>" as claude #F5F3FF;line:6D28D9
+  actor "3. Student Browser\nReact SPA + In-App AI Assistant\n(Cookie+CSRF; in-memory Bearer\nfor /api/agent/* — never localStorage)" as browser
 }
 
-AWSCloudGroup(awsCloud, "AWS Cloud (Learner Lab — us-east-1)") {
+rectangle "AWS Cloud — Region: us-east-1 (AWS Academy Learner Lab)" as awsCloud #F8FAFC;line:232F3E {
 
-  VPCGroup(vpc, "Custom VPC (No NAT Gateway)") {
+  rectangle "Custom VPC: unicircle-vpc (10.0.0.0/16 — R2: No NAT Gateway, No Elastic IPs)" as vpc #F8F5FF;line:8C4FFF {
 
-    VPCInternetGateway(igw, "Internet Gateway", "Public Ingress")
+    component "Internet Gateway\n(unicircle-igw)" as igw #F6F2FF;line:8C4FFF
 
-    PublicSubnetGroup(pubSubnet, "Public Subnet") {
-      EC2InstanceContentsGroup(appHost, "unicircle-app-ec2 (Docker Compose)") {
-        rectangle "<b>Reverse Proxy</b>\nCaddy 2 (HTTPS)" as proxy #F6F2FF;line:8C4FFF
-        rectangle "<b>Application Tier</b>\nASP.NET Core API + React UI" as app #FFF7EE;line:ED7100
-        rectangle "<b>Optional M4: Remote MCP Server</b>\nPer-User Auth · App API Only (ADR-005)" as mcp #F5F3FF;line:6D28D9;line.dashed
+    rectangle "Public Subnet (10.0.1.0/24) — rtb-public -> unicircle-igw" as pubSubnet #F2F8F0;line:248814 {
+
+      rectangle "Security Group: sg-app (unicircle-sg-app)\nIn: 443/tcp, 80/tcp (0.0.0.0/0) | Operator SSH 22/tcp (<OPERATOR_IP>/32)\nOut: 5432, 22 -> sg-db | 443 -> 0.0.0.0/0 (S3, ACME, LLM API)" as sgApp #FEFCE8;line:CA8A04 {
+
+        node "EC2 #1: unicircle-app-ec2 (t3.small · LabInstanceProfile IMDSv2)\nDocker Compose: compose.yaml + infra/compose.app-ec2.yaml" as ec2App {
+
+          rectangle "Docker Network: app_net (Zero DB port published)" as appNet #EFF6FF;line:2563EB {
+
+            component "Caddy 2 (proxy)\nTLS Termination (:443/:80 Let's Encrypt)\nServes React SPA (/srv)\n/api/* -> api:8080 | /mcp -> mcp:8090\n/api/agent/* -> agent:8091\nBlocks /health/ready -> 404" as caddy #F6F2FF;line:8C4FFF
+
+            component "In-App AI Agent (agent:8091)\nNode 22 TS · app_net ONLY · read_only FS\nNo published ports · Holds LLM_API_KEY\nRuntime tools/list via Streamable HTTP\nBounded loop (MAX_AGENT_STEPS=6)" as agent #F5F3FF;line:6D28D9
+
+            component "Remote MCP Server (mcp:8090)\nNode 22 TS · app_net ONLY · read_only FS\nNo published ports · ZERO DB drivers\n5 Student Core Tools · zod validation\n[Auth: Verifies & forwards caller Bearer]" as mcp #F5F3FF;line:6D28D9
+
+            component "UniCircle API (api:8080)\nASP.NET Core .NET 10 · app_net + DB path\n[AUTH ENFORCEMENT BOUNDARY]\nCookie+CSRF | Bearer SHA-256 api_tokens\nread_only / read_write scopes + RBAC\nS3 Presigned URLs (LabInstanceProfile)" as api #FFF7EE;line:ED7100
+          }
+        }
       }
     }
 
-    PrivateSubnetGroup(privSubnet, "Private Subnet (No Public IP / No IGW)") {
-      EC2InstanceContentsGroup(dbHost, "unicircle-db-ec2 (LabInstanceProfile)") {
-        Genericdatabase(db, "PostgreSQL 16", "SG-to-SG from App Only")
+    rectangle "Private Subnet (10.0.2.0/24) — NO Public IP, NO IGW, NO NAT Gateway" as privSubnet #F0F7FC;line:0073BB {
+
+      rectangle "Security Group: sg-db (unicircle-sg-db)\nIn ONLY from sg-app: 5432/tcp (+ Bastion 22/tcp)\nZero Internet Ingress or Egress" as sgDb #FEF2F2;line:B91C1C {
+
+        node "EC2 #2: unicircle-db-ec2 (t3.micro · LabInstanceProfile)" as ec2Db #F1F5F9;line:334155 {
+          database "PostgreSQL 16 (db)\n<EC2_DB_PRIVATE_IP>:5432 ONLY\n(Never 0.0.0.0 · Zero internet exposure)" as db
+        }
       }
-      together {
-        ElasticBlockStoreVolume(ebs, "EBS gp3 Volume", "/mnt/db-data")
-        VPCEndpoints(vpce, "S3 Gateway Endpoint", "$0/hr Offline Pull")
-      }
+
+      storage "EBS Data Volume (R4)\n10 GiB gp3 · Encrypted\nMounted at /mnt/db-data" as ebs
     }
   }
 
-  together {
-    SimpleStorageServiceBucket(s3, "Amazon S3 (Private)", "Block Public Access ON · Versioned", "Posters, Rulebooks (v1->v2),\nSynthetic CVs, Attendee CSV Exports")
-    ElasticBlockStoreSnapshot(ebsSnap, "EBS Snapshots", "Backup & Restore")
-    IdentityandAccessManagement(iam, "IAM LabInstanceProfile", "LabRole (Zero Static Keys)")
-    CloudWatch(cw, "Amazon CloudWatch", "Logs & Metrics (R8)")
+  rectangle "AWS Regional Managed Services (us-east-1)" as awsServices #FDF2F4;line:DD344C {
+    component "IAM LabInstanceProfile (R3)\nLabRole via IMDSv2\n(Zero static AWS keys)" as iam #FDF2F4;line:DD344C
+    storage "Amazon S3 (Private Bucket — R5)\nVersioned · SSE-S3 · Block Public Access ON\nCORS: https://<APP_DOMAIN>" as s3
   }
 }
 
-' External ingress (single End User actor -> Proxy & S3)
-endUser --> igw : HTTPS
-aiClients ..> igw : HTTPS /mcp (Bonus)
-igw --> proxy : TLS Ingress
+cloud "External OpenAI-Compatible LLM API\n<LLM_BASE_URL>/chat/completions\n(Gemini / Groq / OpenAI / Ollama)\n[Auth: LLM_API_KEY from agent ONLY]" as llmApi #FEF3C7;line:D97706
 
-' App Host internal flows (MCP calls App API only, never DB)
-proxy --> app : Internal HTTP
-proxy ..> mcp : /mcp Route
-mcp .up.> app : App HTTP API Only\n(No Direct DB)
+' DNS & Client Ingress (Explicit Auth Labels)
+cfDns ..> igw : DNS A record\n(<APP_DOMAIN> -> <EC2_APP_PUBLIC_IP>)
 
-' Private tier persistence & offline S3 pull
-app --> db : Private VPC SQL
-db --> ebs : Volume Mount
-ebs ..> ebsSnap : Snapshots
-db ..> vpce : Offline Pull\n(LabInstanceProfile)
-vpce ..> s3 : Private S3 Route
+codex --> igw : HTTPS :443 (/mcp)\n[Auth: Bearer via env var]
+claude --> igw : HTTPS :443 (/mcp)\n[Auth: Fixed Bearer token]
+browser --> igw : HTTPS :443\n[Auth: Cookie+CSRF;\nin-memory Bearer for /api/agent/*]
+igw --> caddy : 443/tcp (sg-app)
 
-' AWS Managed Services & Presigned URLs
-app --> s3 : S3 API (via IAM Role)
-endUser ..> s3 : Presigned HTTPS URLs
-app ..> iam : IMDSv2 Auth
-app ..> cw : Logs & Metrics
+' Caddy Reverse Proxy Routing
+caddy --> agent : /api/agent/* -> agent:8091\n[Forwards caller Bearer]
+caddy --> mcp : /mcp -> mcp:8090 (flush_interval -1)\n[Forwards caller Bearer]
+caddy --> api : /api/* & /health -> api:8080\n[Auth: Cookie+CSRF or Bearer]
 
-' Stack actors & right-side AWS services cleanly in vertical columns
-endUser -[hidden]right- aiClients
-ebs -[hidden]right- vpce
-s3 -[hidden]right- ebsSnap
-ebsSnap -[hidden]right- iam
-iam -[hidden]right- cw
+' Bonus Agent & MCP Flows (API-Only Boundary)
+agent --> mcp : Streamable HTTP (http://mcp:8090/mcp)\ntools/list + tools/call\n[Auth: Caller Bearer passthrough]
+agent .right.> llmApi : Outbound HTTPS :443\n/v1/chat/completions\n[Auth: LLM_API_KEY (agent ONLY)]
+mcp --> api : HTTP (http://api:8080/api)\nGET /users/me + 5 tool routes\n[Auth: Caller Bearer; NO DB access]
+
+' Core Data & AWS Services Flows
+api --> db : SQL 5432/tcp (sg-app -> sg-db)\n[DB creds isolated to api]
+db --> ebs : Bind mount\n/mnt/db-data
+api --> s3 : S3 API (HTTPS :443)\n[Auth: LabInstanceProfile IMDSv2]
+browser <..> s3 : Presigned POST/GET\n[Auth: Short-lived S3 Signature]
+ec2App ..> iam : IMDSv2
+
+' Layout ordering hints
+cfDns -[hidden]right- codex
+codex -[hidden]right- claude
+claude -[hidden]right- browser
+iam -[hidden]right- s3
 
 legend bottom
-  |= Convention |= Meaning |
-  | Category Colors | Purple: VPC/Networking · Green: Public Subnet/Storage · Blue: Private/DB · Orange: Compute · Crimson: IAM/Ops |
-  | Solid vs. Dashed | Solid: Core Runtime Paths · Dashed Violet: Optional M4 MCP Bonus (API-Only) · Dashed Gray: Presigned URLs, Offline Pull & Ops |
-  | Isolation Invariants | Private DB has zero public IP/IGW route (SG-to-SG only) · MCP Server never touches DB · Zero static AWS keys |
+  |= Security & Auth Invariant |= Enforcement Detail |
+  | Authentication Boundary | API (api:8080) validates Cookie+CSRF and SHA-256 hashed Bearer tokens (api_tokens), enforcing read_only/read_write scopes, RBAC, and resource ownership. MCP validates caller identity via GET /api/users/me and forwards the caller's Bearer token (missing/revoked -> 401; read_only write -> 403 INSUFFICIENT_TOKEN_SCOPE). |
+  | API-Only MCP Isolation | Remote MCP Server (mcp) and In-App AI Agent (agent) run on app_net ONLY with read_only root FS, zero published host ports, and zero DB drivers or credentials. Only api connects to PostgreSQL 16 (5432/tcp via sg-app -> sg-db). |
+  | Key Isolation | LLM_API_KEY is injected ONLY into agent (never api, mcp, or browser). AWS access uses LabInstanceProfile (IMDSv2) with zero static AWS keys. |
+  | Learner Lab Guardrails | us-east-1, custom VPC with NO NAT Gateway and NO Elastic IPs; ephemeral EC2 public IP synced to Cloudflare DNS-only A record (ADR-006) via infra/dns/update_dns.sh. |
 endlegend
 @enduml
