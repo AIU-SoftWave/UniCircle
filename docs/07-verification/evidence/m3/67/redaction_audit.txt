@@ -1,9 +1,9 @@
 # Redaction audit - Milestone C package (#67)
 
-- Generated: 2026-12-17T11:35:10Z
+- Generated: 2026-12-17T12:54:44Z
 - Command: `python3 docs/07-verification/evidence/m3/67/scripts/redaction_audit.py`
 - Scope: `docs/07-verification/evidence/**` and `docs/**/*.md`
-- Files scanned: 98 text files (13 skipped: binary or this report)
+- Files scanned: 101 text files (13 skipped: binary or this report)
 - Patterns: 12-digit AWS account ID (GUID-safe lookaround), non-RFC1918 IPv4, `X-Amz-Signature`/`X-Amz-Credential`, `amazonaws.com` bucket hostnames, private key headers, `password=` values
 
 ## Findings
