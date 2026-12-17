@@ -1,0 +1,78 @@
+# Issue #56 (T3 / R4, R6 & #53 IP Refresh) — EC2 Stop/Start, DNS Sync & Post-Reboot Verification (Redacted)
+# Captured: 2026-12-17T07:25:15Z — 2026-12-17T07:31:42Z (us-east-1a)
+# Commit: 7c18cf5 (test/56-t1-t3-core-verification)
+
+=== 1. EC2 Stop (manage_instances.sh stop) ===
+# Command: bash infra/ec2/manage_instances.sh stop
+[2026-12-17T07:25:17Z] Stopping EC2 instance(s) to conserve Learner Lab credits: i-06521d3f265c044db i-09e81f11115a89f80...
+[2026-12-17T07:25:53Z] All UniCircle EC2 instances are stopped (ephemeral public IPv4 released).
+[measured] EC2_STOP_SECONDS=38
+
+# Command: bash infra/ec2/manage_instances.sh status
+[2026-12-17T07:25:55Z] EC2 instance status in us-east-1 (Project=CSE363):
++-------------------+----------------------+-----------+----------+-------------+-----------------------+--------+
+|  unicircle-app-ec2|  i-06521d3f265c044db |  t3.small |  stopped |  us-east-1a |  <EC2_APP_PRIVATE_IP> |  None  |
+|  unicircle-db-ec2 |  i-09e81f11115a89f80 |  t3.micro |  stopped |  us-east-1a |  <EC2_DB_PRIVATE_IP>  |  None  |
++-------------------+----------------------+-----------+----------+-------------+-----------------------+--------+
+sg-app (sg-082963ab805c708e3) TCP/22 allowlist: <OPERATOR_IP>/32
+
+=== 2. EC2 Start & Automatic Cloudflare DNS Update (manage_instances.sh start) ===
+# Command: bash infra/ec2/manage_instances.sh start
+[2026-12-17T07:26:01Z] Starting Private DB EC2 first (i-09e81f11115a89f80)...
+[2026-12-17T07:26:20Z] Private DB EC2 (i-09e81f11115a89f80) is running.
+[2026-12-17T07:26:20Z] Starting Public App EC2 (i-06521d3f265c044db)...
+[2026-12-17T07:26:40Z] Waiting for instance-status-ok (2/2 checks) on: i-09e81f11115a89f80 i-06521d3f265c044db...
+[2026-12-17T07:30:00Z] [measured] Session start completed in 239s
+[2026-12-17T07:30:07Z] OPERATOR_CIDR (<OPERATOR_IP>/32) already authorized on sg-app (sg-082963ab805c708e3).
+[2026-12-17T07:30:07Z] UPDATE_DNS=true: syncing Cloudflare A record for APP_DOMAIN via infra/dns/update_dns.sh --wait...
+[2026-12-17T07:30:10Z] Found Cloudflare zone <CF_ZONE_NAME>.
+[2026-12-17T07:30:12Z] Updated DNS-only A record <APP_DOMAIN> -> <EC2_APP_PUBLIC_IP_AFTER> (TTL 60, proxied=false) in zone <CF_ZONE_NAME>.
+[2026-12-17T07:30:12Z] Waiting up to 180s for <APP_DOMAIN> to resolve to <EC2_APP_PUBLIC_IP_AFTER>...
+[2026-12-17T07:31:18Z] DNS propagation confirmed: <APP_DOMAIN> resolves to <EC2_APP_PUBLIC_IP_AFTER>.
+[measured] EC2_START_AND_DNS_SECONDS=319
+IP_CHANGED=YES
+Session ready:
+  APP_INSTANCE_ID = i-06521d3f265c044db
+  APP_PUBLIC_IP   = <EC2_APP_PUBLIC_IP_AFTER> (ephemeral — update local DNS/client config if needed)
+  APP_PRIVATE_IP  = <EC2_APP_PRIVATE_IP>
+  DB_INSTANCE_ID  = i-09e81f11115a89f80
+  DB_PRIVATE_IP   = <EC2_DB_PRIVATE_IP>
+
+# Public Cloudflare DoH check:
+Cloudflare DoH A answers: ['<EC2_APP_PUBLIC_IP_AFTER>'] | matches_new_ip: True
+
+=== 3. Auto-Mount (/mnt/db-data) & Auto-Started Containers (Zero Manual Intervention) ===
+# DB host (unicircle-db-ec2):
+findmnt /mnt/db-data:
+TARGET       SOURCE       FSTYPE OPTIONS
+/mnt/db-data /dev/nvme1n1 ext4   rw,relatime,seclabel
+
+docker ps:
+NAMES            CONTAINER ID   STATUS                   PORTS
+unicircle-db-1   078d9629f1c2   Up 5 minutes (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp
+
+# App host (unicircle-app-ec2):
+docker ps:
+NAMES               CONTAINER ID   STATUS                   PORTS
+unicircle-proxy-1   e668fd6642c9   Up 5 minutes (healthy)   0.0.0.0:80->80/tcp, :::80->80/tcp, 0.0.0.0:443->443/tcp, :::443->443/tcp, 0.0.0.0:443->443/udp, :::443->443/udp, 2019/tcp
+unicircle-api-1     285f0925f20d   Up 5 minutes (healthy)   127.0.0.1:8080->8080/tcp
+
+loopback /health/ready:
+{"status":"ready","database":"ok"} HTTP=200
+
+=== 4. TLS Certificate Reuse & Post-Reboot Sentinel Verification on New Public IP ===
+# openssl s_client -servername "<APP_DOMAIN>" -connect "<EC2_APP_PUBLIC_IP_AFTER>:443"
+subject=CN=<APP_DOMAIN>
+issuer=C=US, O=Let's Encrypt, CN=YE2
+notBefore=Dec 17 05:52:32 2026 GMT
+notAfter=Mar 17 05:52:31 2027 GMT
+serial=06151D225A17B5B4A33B19589C256D293A74
+
+# Workstation curl --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP_AFTER>:
+POST /api/auth/login -> HTTP 200
+GET /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c -> HTTP 200
+{"id":"999ceb58-2398-40aa-9bc2-b56eee32e44c","student_family_id":"00000000-0000-4000-8000-0000000000f5","title":"T3 persistence sentinel 2026-12-17T07:22:57Z","starts_at":"2026-12-28T10:00:00Z","ends_at":"2026-12-28T12:00:00Z","venue":"Synthetic Hall T3","seat_capacity":25,"registered_count":1,"status":"published","remaining_seats":24}
+GET /api/users/me/registrations -> HTTP 200
+Sentinel registration found: True | status: registered
+GET download-url -> HTTP 200
+Post-EC2-restart poster SHA-256: 173af0b4f6d48c1abd007b33b51c5318c95f1674b4379e362ec7e20a696182b3 (match=YES)

@@ -1,0 +1,61 @@
+# Issue #56 (T3 / R4, R6) — Sentinel Data Creation & Container Recreation Without -v (Redacted)
+# Captured: 2026-12-17T07:22:57Z — 2026-12-17T07:24:39Z (us-east-1a)
+# Commit: 7c18cf5 (test/56-t1-t3-core-verification)
+# Note: Workstation curl used --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP_BEFORE> due to local DNS stub NXDOMAIN.
+
+=== 1. Create Sentinel Activity, S3 Poster Attachment & Student Registration ===
+POSTER_BYTES=1874
+POSTER_SHA256=173af0b4f6d48c1abd007b33b51c5318c95f1674b4379e362ec7e20a696182b3
+
+# As organizer1@example.test:
+POST /api/auth/login (organizer1@example.test) -> HTTP 200
+GET /api/student-families -> HTTP 200
+Selected organizer1 family_id: 00000000-0000-4000-8000-0000000000f5
+POST /api/activities -> HTTP 201
+{"id":"999ceb58-2398-40aa-9bc2-b56eee32e44c","student_family_id":"00000000-0000-4000-8000-0000000000f5","title":"T3 persistence sentinel 2026-12-17T07:22:57Z","starts_at":"2026-12-28T10:00:00Z","ends_at":"2026-12-28T12:00:00Z","venue":"Synthetic Hall T3","seat_capacity":25,"registered_count":0,"status":"published","remaining_seats":25}
+PATCH /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c (status=published) -> HTTP 200
+
+POST /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c/attachments/upload-url -> HTTP 201
+Attachment ID: 02819436-9e48-4964-9fc6-88d3eb5182c5 | Object Key: activities/999ceb58-2398-40aa-9bc2-b56eee32e44c/posters/poster
+S3 presigned POST -> HTTP 204
+POST /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c/attachments/02819436-9e48-4964-9fc6-88d3eb5182c5/confirm -> HTTP 200
+{"attachment_id":"02819436-9e48-4964-9fc6-88d3eb5182c5","kind":"poster","status":"confirmed","s3_version_id":"02B7qS6ZDJHVUmVUj5v7nicrOEl4LJqX","content_type":"image/png","size_bytes":1874,"confirmed_at":"2026-12-17T07:21:53.5279827Z"}
+
+# As student1@example.test:
+POST /api/auth/login (student1@example.test) -> HTTP 200
+POST /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c/registrations -> HTTP 201
+{"registration_id":"670c5f75-d4e3-4db9-a915-fbae709b5c7f","activity_id":"999ceb58-2398-40aa-9bc2-b56eee32e44c","status":"registered"}
+GET /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c/attachments/02819436-9e48-4964-9fc6-88d3eb5182c5/download-url -> HTTP 200
+Baseline downloaded poster SHA-256: 173af0b4f6d48c1abd007b33b51c5318c95f1674b4379e362ec7e20a696182b3 (match=YES)
+
+=== 2. Recreate DB Container on unicircle-db-ec2 (docker compose down WITHOUT -v, then up -d --wait) ===
+# Command:
+# cd ~/unicircle && sudo EC2_DB_IP="<EC2_DB_PRIVATE_IP>" docker compose --env-file ~/.unicircle.env \
+#   -f compose.yaml -f infra/compose.ebs.yaml -f infra/compose.db-ec2.yaml down
+# cd ~/unicircle && sudo EC2_DB_IP="<EC2_DB_PRIVATE_IP>" docker compose --env-file ~/.unicircle.env \
+#   -f compose.yaml -f infra/compose.ebs.yaml -f infra/compose.db-ec2.yaml up -d --wait
+BEFORE_DB_ID: 7bdb6206a664
+AFTER_DB_ID: 078d9629f1c2
+NAMES            CONTAINER ID   IMAGE                CREATED AT                      STATUS                    PORTS
+unicircle-db-1   078d9629f1c2   postgres:16-alpine   2026-12-17 07:22:37 +0000 UTC   Up 10 seconds (healthy)   <EC2_DB_PRIVATE_IP>:5432->5432/tcp
+
+=== 3. Recreate App + Proxy Containers on unicircle-app-ec2 (docker compose down WITHOUT -v, then up -d --wait) ===
+# Command:
+# cd ~/unicircle && sudo EC2_DB_IP="<EC2_DB_PRIVATE_IP>" docker compose --env-file ~/.unicircle.env \
+#   -f compose.yaml -f infra/compose.app-ec2.yaml down
+# cd ~/unicircle && sudo EC2_DB_IP="<EC2_DB_PRIVATE_IP>" docker compose --env-file ~/.unicircle.env \
+#   -f compose.yaml -f infra/compose.app-ec2.yaml up -d --wait
+BEFORE_APP_IDS: 29581b1344aa 62bfd1fc49e9
+AFTER_APP_IDS: e668fd6642c9 285f0925f20d
+NAMES               CONTAINER ID   IMAGE                 CREATED AT                      STATUS                    PORTS
+unicircle-proxy-1   e668fd6642c9   unicircle-proxy:0.1   2026-12-17 07:22:52 +0000 UTC   Up 15 seconds (healthy)   0.0.0.0:80->80/tcp, :::80->80/tcp, 0.0.0.0:443->443/tcp, :::443->443/tcp, 0.0.0.0:443->443/udp, :::443->443/udp, 2019/tcp
+unicircle-api-1     285f0925f20d   unicircle-api:0.1     2026-12-17 07:22:52 +0000 UTC   Up 31 seconds (healthy)   127.0.0.1:8080->8080/tcp
+
+=== 4. Post-Recreation HTTPS Verification ===
+POST /api/auth/login -> HTTP 200
+GET /api/activities/999ceb58-2398-40aa-9bc2-b56eee32e44c -> HTTP 200
+{"id":"999ceb58-2398-40aa-9bc2-b56eee32e44c","student_family_id":"00000000-0000-4000-8000-0000000000f5","title":"T3 persistence sentinel 2026-12-17T07:22:57Z","starts_at":"2026-12-28T10:00:00Z","ends_at":"2026-12-28T12:00:00Z","venue":"Synthetic Hall T3","seat_capacity":25,"registered_count":1,"status":"published","remaining_seats":24}
+GET /api/users/me/registrations -> HTTP 200
+Sentinel registration found: True | status: registered
+GET download-url -> HTTP 200
+Post-recreate poster SHA-256: 173af0b4f6d48c1abd007b33b51c5318c95f1674b4379e362ec7e20a696182b3 (match=YES)
