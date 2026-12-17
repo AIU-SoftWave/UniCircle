@@ -47,8 +47,8 @@ frame "App EC2, public\nLabInstanceProfile" as app {
   rectangle "Caddy" as caddy
   rectangle "API" as api
 }
-frame "DB EC2, private\nLabInstanceProfile" as db {
-  rectangle "PostgreSQL\non EBS" as pg
+frame "DB EC2, private" as db {
+  rectangle "PostgreSQL 16\non EBS" as pg
 }
 rectangle "S3 gateway" as gw
 rectangle "S3 bucket" as s3
@@ -56,9 +56,9 @@ user -[#1F3A5F,thickness=2]-> dns : looks\nup
 user -[#1F3A5F,thickness=3]-> caddy : sends\nHTTPS
 caddy -[#1F3A5F,thickness=3]-> api : proxies
 api -[#1F3A5F,thickness=3]-> pg : queries
-' single dash: same rank, so the S3 branch hangs below the API. Trailing
-' no-break spaces move the label off its own vertical edge.
-api -> gw : stores<U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>
+' single dash: same rank, so the S3 branch hangs below the API. The
+' presigned edge leaves downward (-down->) so its label clears "stores".
+api -> gw : stores
 gw --> s3 : routes
-user --> s3 : uploads via\npresigned URL
+user -down-> s3 : uploads via\npresigned URL
 @enduml

@@ -16,6 +16,7 @@
     display  Archivo 400 / 500 / 600
     numbers  IBM Plex Mono 400 / 500
     title 44/50 · body 24/32 · secondary and source line 18/24 · display number 64-96
+    inline code 22 pt (body, optically matched for mono)
 
   The static TTFs are shipped in docs/assets/fonts/ (OFL-1.1), never a CDN.
 */
@@ -103,6 +104,11 @@ h1 {
   font-weight: 600;
   line-height: 50pt;
   letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+.nb {
+  white-space: nowrap;
 }
 
 p {
@@ -133,7 +139,7 @@ code {
   background: none;
   color: #16181d;
   font-family: "IBM Plex Mono", monospace;
-  font-size: 20pt;
+  font-size: 22pt;
 }
 
 a {
@@ -188,9 +194,11 @@ footer {
 }
 
 section::after {
-  position: absolute;
-  right: 54pt;
-  bottom: 54pt;
+  position: absolute !important;
+  right: 54pt !important;
+  bottom: 54pt !important;
+  margin: 0;
+  padding: 0;
   color: #5c6169;
   font-family: "IBM Plex Mono", monospace;
   font-size: 18pt;
@@ -262,7 +270,28 @@ section.closing h1 {
 }
 
 .columns .blocked {
-  color: #b5482b;
+  color: #1f3a5f;
+}
+
+section.number .display-number .unit {
+  font-size: 48pt;
+  letter-spacing: 0;
+}
+
+section.research table {
+  font-size: 18pt;
+  line-height: 22pt;
+}
+
+section.research th,
+section.research td {
+  padding: 2pt 10pt 2pt 0;
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 400;
+}
+
+section.backup img {
+  border: 0.75pt solid #d8d3c8;
 }
 
 .signal {

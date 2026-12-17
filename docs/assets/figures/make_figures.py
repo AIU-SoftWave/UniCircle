@@ -198,6 +198,9 @@ def cost_figure(*, slide: bool) -> plt.Figure:
         xmax=2.25,
         ticks=[0.0, 0.5, 1.0, 1.5, 2.0],
     )
+    if slide:
+        # The direct value labels carry the numbers; the deck's bars need no axis ticks.
+        fig.axes[0].set_xticks([])
     return fig
 
 
