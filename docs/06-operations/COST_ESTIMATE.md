@@ -179,40 +179,40 @@ Budget references: `<= $10.00` project budget in [BRD BO-03](../01-brd/BRD.md) a
 
 ### 6.5 Ordered cleanup checklist and executed teardown evidence
 
-**Offline check (2026-12-17, no AWS or Cloudflare calls):** `bash -n` passed for `infra/teardown.sh`, `infra/ops/verify_no_orphans.sh`, and `infra/ops/ebs_snapshot_restore.sh`; each script's `--help` exited `0`. Live execution is **PENDING** and must be recorded below with redacted output.
+**Live execution (2026-12-17, AWS Academy Learner Lab `us-east-1` + Cloudflare DNS):** Executed in full after Milestone C `T1`–`T8` verification completed; strict zero-orphan audit passed (`RESULT: PASS`, exit `0`). See redacted raw captures under [`docs/07-verification/evidence/m3/62/`](../07-verification/evidence/m3/62/).
 
 Run in this order at final teardown for the CLI-provisioned stack:
 
 1. **Pre-teardown audit (live stack):** `./infra/ops/verify_no_orphans.sh --allow-running` — expects the live instances, data volume, bucket, and VPC to be allowed while failing on T5 leftovers or Elastic IPs; exit `0` confirms no drill leftovers before cleanup.
 2. **Remove T5 drill resources:** `./infra/ops/ebs_snapshot_restore.sh cleanup` — idempotently detaches/deletes `unicircle-t5-restore`, deletes `unicircle-t5-snapshot`, and clears `T5_*` keys from `infra/state.env` (so no snapshot or restore volume keeps billing after the stack is gone).
-3. **Delete DNS record:** `./infra/dns/update_dns.sh --delete` — deletes the Cloudflare DNS-only `A` record for `APP_DOMAIN` using the out-of-Git `CF_*` config. This file and ADR-006 live in open **PR #95** (`infra/55-final-ec2-deploy`) and are not yet on this branch: <https://github.com/AIU-SoftWave/UniCircle/pull/95>. Run it before terminating the instance so DNS does not point at a released IP; if Cloudflare is not configured, record the skip reason.
+3. **Delete DNS record:** `./infra/dns/update_dns.sh --delete` — deletes the Cloudflare DNS-only `A` record for `APP_DOMAIN` using the out-of-Git `CF_*` config. Run it before terminating the instance so DNS does not point at a released IP; if Cloudflare is not configured, record the skip reason.
 4. **Tear down the AWS stack in reverse dependency order:** `./infra/teardown.sh` — interactive confirmation requires typing `teardown` (`--yes` only for scripted runs). It terminates project EC2 instances, deletes the S3 bucket with all versions/delete markers and the EBS data volume via [`teardown_storage.sh`](../../infra/storage/teardown_storage.sh), then deletes VPC endpoints, security groups, route tables, subnets, IGW, and the VPC, removes `infra/state.env`, and prints its post-cleanup audit. For a Terraform-managed stack (`ManagedBy=terraform`) the script refuses by design (ADR-003); run `terraform destroy` in `infra/terraform` instead.
 5. **Strict post-teardown audit (must pass):** `./infra/ops/verify_no_orphans.sh` — must print `RESULT: PASS` and exit `0` (no `Project=CSE363` instances, volumes, snapshots, Elastic IPs, ENIs, VPC, buckets, or VPC endpoints). Set `AWS_REGION` explicitly; repeat with `AWS_REGION=us-west-2` if that allowed region was ever used.
 
-**Manual Console spot-check (after the scripts):**
+**Post-teardown CLI & Console spot-check:**
 
-- [ ] **EC2 → Instances** (both allowed regions): no `Project=CSE363` instances in `pending`/`running`/`stopping`/`stopped`; all are `terminated`.
-- [ ] **EC2 → Volumes, Snapshots, AMIs:** no project volumes in `available`/`in-use`; no self-owned snapshots tagged `Project=CSE363` or named `unicircle-*`; no leftover AMI/snapshot.
-- [ ] **EC2 → Elastic IPs & NAT Gateways:** zero allocated Elastic IPs; zero NAT Gateways; no project load balancers or stray ENIs.
-- [ ] **VPC:** no `unicircle-vpc`, subnets, route tables, internet gateway, security groups, or S3 gateway endpoint tagged `CSE363`.
-- [ ] **S3:** no `unicircle-cse363-*` bucket (empty all versions and delete markers if Console reports a delete error).
-- [ ] **CloudWatch:** no project log groups, dashboards, or alarms; basic metrics stop with the instances.
-- [ ] **Cloudflare dashboard:** the DNS-only `A` record for `<APP_DOMAIN>` is deleted; no project DNS record remains.
-- [ ] **Learner Lab / Vocareum budget panel:** spend stops increasing after billing lag; no credits drained; redact any screenshot before committing.
+- [x] **EC2 → Instances (`us-east-1`):** `0` `Project=CSE363` instances in `pending`/`running`/`stopping`/`stopped`; both instances (`i-06521d3f265c044db`, `i-09e81f11115a89f80`) terminated (`02-teardown-execution-and-fix.txt`, `03-post-teardown-strict-audit.txt`).
+- [x] **EC2 → Volumes, Snapshots, AMIs:** `0` `Project=CSE363` volumes (`describe-volumes` → `[]`); `0` self-owned `Project=CSE363` snapshots (`describe-snapshots` → `[]`).
+- [x] **EC2 → Elastic IPs & NAT Gateways:** `0` `Project=CSE363` Elastic IPs; `0` NAT Gateways; `0` stray ENIs (`verify_no_orphans.sh` strict mode → `PASS`).
+- [x] **VPC:** `0` `Project=CSE363` VPCs (`describe-vpcs` → `[]`); `unicircle-vpc`, subnets, custom route tables, IGW, security groups, and S3 gateway endpoint all deleted.
+- [x] **S3:** `unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1` emptied (all versions & delete markers) and deleted (`aws s3api head-bucket` → `404 Not Found`).
+- [x] **CloudWatch:** no project log groups, dashboards, or alarms created; basic EC2 metrics stop with instance termination.
+- [x] **Cloudflare DNS:** DNS-only `A` record for `<APP_DOMAIN>` deleted via `infra/dns/update_dns.sh --delete`; public Cloudflare DoH confirmed `Status: 3 (NXDOMAIN)` with `A Answers: []`.
+- [ ] **Learner Lab / Vocareum budget panel (manual Web UI):** visually verify spend stops increasing after AWS billing lag.
 
 #### Executed teardown evidence
 
-**Status: PENDING** — not executed in this change because this task made no AWS or Cloudflare calls. The live teardown run must be executed during Milestone C, and the redacted output pasted into this table with UTC timestamp and executor.
+**Status: `PASS`** — Executed live on `2026-12-17T07:46:29Z – 2026-12-17T07:51:11Z` in `us-east-1` by `@AbooSalh` (with AI assistance). Non-CSE363 resources (`Project=Aspirra`: 1 `running` instance) and the `unicircle-key` EC2 key pair were preserved untouched.
 
 | # | Command | Required result | Executed (UTC) | Executor | Redacted output |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| 1 | `./infra/ops/verify_no_orphans.sh --allow-running` | exit `0`; live stack allowed; no T5 leftovers or Elastic IPs | PENDING | PENDING | PENDING |
-| 2 | `./infra/ops/ebs_snapshot_restore.sh cleanup` | exit `0`; snapshot and restore volume absent | PENDING | PENDING | PENDING |
-| 3 | `./infra/dns/update_dns.sh --delete` (PR #95) | exit `0`; Cloudflare `A` record deleted | PENDING | PENDING | PENDING |
-| 4 | `./infra/teardown.sh` | exit `0`; post-cleanup audit shows `<none>` for remaining resources | PENDING | PENDING | PENDING |
-| 5 | `./infra/ops/verify_no_orphans.sh` | `RESULT: PASS` and exit `0` | PENDING | PENDING | PENDING |
+| 1 | `bash infra/ops/verify_no_orphans.sh --allow-running` | exit `0`; live stack allowed; no T5 leftovers or Elastic IPs | `2026-12-17T07:46:29Z` | `@AbooSalh` (AI-assisted) | `RESULT: PASS` (2 EC2, 3 EBS, 1 VPC, 1 S3, 1 VPCE, 0 T5, 0 EIPs; [`01-pre-teardown-and-dns-delete.txt`](../07-verification/evidence/m3/62/01-pre-teardown-and-dns-delete.txt)) |
+| 2 | `bash infra/ops/ebs_snapshot_restore.sh cleanup` | exit `0`; snapshot and restore volume absent | `2026-12-17T07:47:07Z` | `@AbooSalh` (AI-assisted) | `Nothing to clean up; T5 resources are already absent.` ([`01-pre-teardown-and-dns-delete.txt`](../07-verification/evidence/m3/62/01-pre-teardown-and-dns-delete.txt)) |
+| 3 | `bash infra/dns/update_dns.sh --delete` | exit `0`; Cloudflare `A` record deleted | `2026-12-17T07:47:10Z` | `@AbooSalh` (AI-assisted) | `Deleted A record <APP_DOMAIN> from zone <CF_ZONE_NAME>`; Cloudflare DoH confirmed `NXDOMAIN` (`A Answers: []`; [`01-pre-teardown-and-dns-delete.txt`](../07-verification/evidence/m3/62/01-pre-teardown-and-dns-delete.txt)) |
+| 4 | `bash infra/teardown.sh` *(initial run + fix `909440c` + idempotent re-run)* | exit `0`; post-cleanup audit shows `<none>` for remaining resources | `2026-12-17T07:47:42Z – 07:50:32Z` | `@AbooSalh` (AI-assisted) | Initial run (`78s`) deleted EC2, S3 (all versions), EBS, VPCE, SGs, subnets, and IGW, then hit `DependencyViolation` on `DeleteVpc` because JMESPath `RouteTables[?!Associations[?Main==\`true\`]]` skipped custom route tables. Fixed to `length(Associations[?Main==\`true\`])==\`0\`` (`909440c`, ShellCheck exit `0`); idempotent re-run (`37s`) deleted both route tables and `vpc-04ead064ffb627d72` cleanly ([`02-teardown-execution-and-fix.txt`](../07-verification/evidence/m3/62/02-teardown-execution-and-fix.txt)) |
+| 5 | `bash infra/ops/verify_no_orphans.sh` *(strict mode)* | `RESULT: PASS` and exit `0` | `2026-12-17T07:50:32Z` | `@AbooSalh` (AI-assisted) | `RESULT: PASS — no orphaned CSE363 resources remain in us-east-1.` (`0` across all 10 resource categories; `head-bucket` → `404 Not Found`; `describe-volumes`/`describe-snapshots`/`describe-vpcs` → `[]`; `Aspirra` baseline unchanged; `unicircle-key` preserved; [`03-post-teardown-strict-audit.txt`](../07-verification/evidence/m3/62/03-post-teardown-strict-audit.txt)) |
 
-Before replacing `PENDING`, redact 12-digit AWS account IDs, public/private IPv4 addresses, `<APP_DOMAIN>`, operator CIDR, and Cloudflare account/zone identifiers; never paste tokens or secrets. See [`infra/ops/README.md`](../../infra/ops/README.md) for expected output and redaction rules.
+Full redacted command transcripts and independent AWS CLI empty-state checks are archived in [`docs/07-verification/evidence/m3/62/`](../07-verification/evidence/m3/62/). Local `~/.config/unicircle/state.env` was cleared (`0` bytes) for a clean redeploy.
 
 ### 6.6 Pricing sources (read 2026-12-17)
 
