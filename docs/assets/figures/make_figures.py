@@ -147,6 +147,7 @@ def _bar_panel(
     xmax: float,
     ticks: list[float],
     bottom: float = -0.55,
+    highlight: str | None = None,
 ) -> plt.Figure:
     apply_style(width_in, height_in, slide=slide)
     if slide:
@@ -157,7 +158,13 @@ def _bar_panel(
 
     fig, ax = plt.subplots(constrained_layout=True)
     y = range(len(ordered))
-    ax.barh(list(y), values, height=0.62, color=NAVY, zorder=2)
+    # highlight: one navy bar (the one the text is about), the rest data grey
+    colors = (
+        [NAVY if label == highlight else DATA_GREY for label in labels]
+        if highlight
+        else NAVY
+    )
+    ax.barh(list(y), values, height=0.62, color=colors, zorder=2)
 
     ax.set_yticks(list(y))
     ax.set_yticklabels(labels, fontfamily="Archivo")
@@ -214,6 +221,9 @@ def duration_figure(*, slide: bool) -> plt.Figure:
         xmax=380,
         ticks=[0, 100, 200, 300],
         bottom=-1.15,
+        # report only (review round 1, S2): T8 navy, the rest data grey;
+        # the slide variant keeps its own colours (deck worker owns it)
+        highlight=None if slide else "T8 · fault to recovery",
     )
     ax = fig.axes[0]
     ax.axvline(

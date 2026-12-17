@@ -100,7 +100,7 @@ At deployment, record the actual instance-hours, volume and snapshot retention, 
 
 ## 6. M3 Final Estimate — us-east-1 (read 2026-12-17)
 
-> **Status:** M3 final estimate using the resources provisioned by the repository. Sections 1–5 are retained unchanged as the M1 planning record. No AWS or Cloudflare API/CLI calls were made while preparing this section; live teardown evidence remains `PENDING` (§6.5).
+> **Status:** M3 final estimate using the resources provisioned by the repository. Sections 1–5 are retained unchanged as the M1 planning record. The estimate itself was prepared without AWS or Cloudflare API/CLI calls; the live teardown was executed on 2026-12-17 and passed the strict zero-orphan audit (§6.5).
 
 ### 6.1 Scope, pricing basis and evidence tags
 
@@ -113,7 +113,7 @@ At deployment, record the actual instance-hours, volume and snapshot retention, 
   - **EBS snapshot (T5):** one 10 GiB `unicircle-t5-snapshot` retained for 4 h (`[estimated]` drill duration) and deleted by `ebs_snapshot_restore.sh cleanup`.
   - **S3:** one private, versioned S3 Standard bucket; average **1 GiB** stored including noncurrent versions and **5,000 PUT/LIST-class + 50,000 GET-class requests** per modeled period (`[estimated]` synthetic project usage).
   - **Data transfer out:** **1 GB/month** modeled, inside the global 100 GB/month free allowance (`[estimated]` small app traffic).
-  - **Observability/DNS:** no CloudWatch log groups, dashboards, alarms, or custom metrics are provisioned by the repository; DNS is the Cloudflare DNS-only Free plan outside AWS (ADR-006 in open PR #95, not yet on this branch). No Elastic IP, NAT Gateway, Load Balancer, or Route 53 hosted zone is provisioned.
+  - **Observability/DNS:** no CloudWatch log groups, dashboards, alarms, or custom metrics are provisioned by the repository; DNS is the Cloudflare DNS-only Free plan outside AWS (ADR-006, merged in PR #95). No Elastic IP, NAT Gateway, Load Balancer, or Route 53 hosted zone is provisioned.
 
 ### 6.2 Sourced us-east-1 cost table
 
@@ -222,7 +222,7 @@ Full redacted command transcripts and independent AWS CLI empty-state checks are
 - **S4 — Amazon VPC Pricing:** <https://aws.amazon.com/vpc/pricing/> (read 2026-12-17): in-use public IPv4 `$0.005/h`; idle public IPv4 `$0.005/h`; NAT Gateway `$0.045/h` and `$0.045/GB` processed. Public AWS pricing data was published `2026-12-14T17:14:13Z`.
 - **S5 — Amazon VPC gateway endpoints:** <https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html> (read 2026-12-17): "There is no additional charge for using gateway endpoints."
 - **S6 — Amazon CloudWatch Pricing:** <https://aws.amazon.com/cloudwatch/pricing/> (read 2026-12-17): most AWS services send metrics automatically for free to CloudWatch, and the free tier lists Basic Monitoring Metrics (metrics sent by AWS services by default); CloudWatch Logs ingestion/archival rates used only in §6.4 are `$0.50/GB` ingested and `$0.03/GB-month` archived (public pricing data published `2026-12-11T17:45:47Z`).
-- **S7 — Cloudflare Plans:** <https://www.cloudflare.com/plans/> (read 2026-12-17): Free plan `$0/month`; Cloudflare is outside the AWS bill. ADR-006 and `infra/dns/update_dns.sh` are in open PR #95: <https://github.com/AIU-SoftWave/UniCircle/pull/95> (not yet on this branch).
+- **S7 — Cloudflare Plans:** <https://www.cloudflare.com/plans/> (read 2026-12-17): Free plan `$0/month`; Cloudflare is outside the AWS bill. ADR-006 and `infra/dns/update_dns.sh` were merged in PR #95: <https://github.com/AIU-SoftWave/UniCircle/pull/95>.
 - **Repository assumptions and budget:** [`infra/config.env.example`](../../infra/config.env.example), [`infra/teardown.sh`](../../infra/teardown.sh), [`infra/ops/README.md`](../../infra/ops/README.md), [BRD BO-03](../01-brd/BRD.md), [SRS NFR-08](../02-srs/SRS.md), [ADR-001](../04-adr/ADR-001-compute-ec2-vs-managed.md), [ADR-002](../04-adr/ADR-002-storage-ebs-vs-s3.md), and [Learner Lab guardrails](../../.agents/rules/aws-learner-lab-guardrails.md) (inspected 2026-12-17).
 
 ### 6.7 Cost comparison with ADR-001
