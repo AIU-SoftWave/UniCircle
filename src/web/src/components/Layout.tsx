@@ -63,6 +63,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 <Link to="/tokens" className={navClass('/tokens')}>
                   MCP Tokens
                 </Link>
+                <Link to="/assistant" className={navClass('/assistant')}>
+                  AI Assistant
+                </Link>
               </nav>
             )}
           </div>
