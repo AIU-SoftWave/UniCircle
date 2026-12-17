@@ -2,8 +2,8 @@
 
 - **Status:** `Accepted` *(decided for `#55`; implemented by `infra/dns/update_dns.sh` and `infra/ec2/manage_instances.sh`)*
 - **Date:** `2026-12-17`
-- **Owner / Author:** `@Omaral-Mukhtar` (Role 2: AWS Compute & Networking)
-- **Reviewers:** `@AbooSalh`, `@yomnaElmenawy`
+- **Owner / Author:** `@AbooSalh`
+- **Reviewers:** Team review pending
 - **Linked Issue / PR:** `#55` (final EC2 deployment)
 
 | Field | Decision Record Details |
