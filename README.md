@@ -16,7 +16,7 @@
 - **Optional Bonus (10 Marks):** A remote **Streamable HTTP MCP Server** (over HTTPS:443, calling the Application HTTP API only) + in-app **AI Agent** + **Claude** & **Codex** client integration (**M4**).
 
 > [!NOTE]
-> **Accepted Architecture Decisions:** Core stack and cloud decisions are finalized in [`docs/04-adr/`](docs/04-adr/) — [`ADR-000`](docs/04-adr/ADR-000-tech-stack.md) (`.NET 10` API, React+Vite, PostgreSQL 16, Caddy 2), [`ADR-001`](docs/04-adr/ADR-001-compute-ec2-vs-managed.md) (EC2), [`ADR-002`](docs/04-adr/ADR-002-storage-ebs-vs-s3.md) (EBS + S3), [`ADR-003`](docs/04-adr/ADR-003-iac-strategy.md) (AWS CLI primary + optional Terraform), [`ADR-004`](docs/04-adr/ADR-004-auth.md) (cookie session + RBAC), and [`ADR-006`](docs/04-adr/ADR-006-public-dns-cloudflare.md) (Cloudflare DNS-only A record). M4 Bonus MCP remains deferred to `ADR-005`.
+> **Accepted Architecture Decisions:** Core stack, cloud, and M4 Bonus decisions are finalized in [`docs/04-adr/`](docs/04-adr/) — [`ADR-000`](docs/04-adr/ADR-000-tech-stack.md) (`.NET 10` API, React+Vite, PostgreSQL 16, Caddy 2), [`ADR-001`](docs/04-adr/ADR-001-compute-ec2-vs-managed.md) (EC2), [`ADR-002`](docs/04-adr/ADR-002-storage-ebs-vs-s3.md) (EBS + S3), [`ADR-003`](docs/04-adr/ADR-003-iac-strategy.md) (AWS CLI primary + optional Terraform), [`ADR-004`](docs/04-adr/ADR-004-auth.md) (cookie session + scoped Bearer tokens + RBAC), [`ADR-005`](docs/04-adr/ADR-005-remote-mcp-server.md) (Node 22 TS Remote MCP Server), [`ADR-006`](docs/04-adr/ADR-006-public-dns-cloudflare.md) (Cloudflare DNS-only A record), and [`ADR-007`](docs/04-adr/ADR-007-in-app-ai-agent.md) (Node 22 TS In-App AI Agent).
 
 ### Deployed AWS Architecture (Verified 2026-12-17)
 
@@ -68,8 +68,8 @@
 │   ├── 07-verification/      # T1–T8 test records & redacted evidence
 │   └── 08-report/            # Final report, CONTRIBUTION_LOG.md, AI_DECLARATION.md
 ├── infra/                    # AWS CLI v2 scripts, Caddy reverse proxy, EC2 Compose overrides, optional Terraform
-├── src/                      # ASP.NET Core .NET 10 API, xUnit test suite, React + Vite SPA
-├── compose.yaml              # Multi-container Compose definition (proxy, api, db)
+├── src/                      # ASP.NET Core .NET 10 API, xUnit tests, React + Vite SPA, MCP server (`src/mcp`), AI agent (`src/agent`)
+├── compose.yaml              # Multi-container Compose definition (proxy, api, mcp, agent, db)
 ├── .editorconfig
 ├── .env.example              # Stack-agnostic environment template (never commit .env)
 ├── .gitattributes
@@ -389,6 +389,146 @@ Real issues encountered and resolved during Milestone C (`#55`–`#64`):
   `infra/teardown.sh` terminates `unicircle-app-ec2` and `unicircle-db-ec2`, calls `infra/storage/teardown_storage.sh` to delete all S3 object versions and delete markers before deleting the bucket and detaching/deleting the EBS data volume, removes `vpce-s3`, breaks circular `sg-app <-> sg-db` rules before deleting Security Groups, deletes route tables, subnets, `unicircle-igw`, and `unicircle-vpc`, and runs a post-cleanup audit confirming zero orphaned EC2, EBS, S3, NAT Gateway, or Elastic IP resources.
 - Itemized AWS Pricing Calculator breakdown, hidden-charge checklist, and executed teardown evidence: [`docs/06-operations/COST_ESTIMATE.md` §6](docs/06-operations/COST_ESTIMATE.md#6-m3-final-estimate--us-east-1-read-2026-12-17) (executed teardown record in [§6.5](docs/06-operations/COST_ESTIMATE.md#65-ordered-cleanup-checklist-and-executed-teardown-evidence)).
 
-### Bonus: AI Agent & MCP Server Setup (Claude / Codex)
-- **Status:** `TBD (Optional — 10 Marks)` — *Deferred to **M4** (`ADR-005`).*
-- Expected contents: Starting the authenticated MCP server (calling the Application HTTP API only, never the database directly), configuring per-user Bearer tokens (`ADR-004` `/api/auth/tokens`), connecting Claude Code / Codex clients, example safe prompts, and 4-part Bonus verification evidence.
+---
+
+## Optional Bonus: Remote MCP Server & In-App AI Agent (M4)
+
+UniCircle extends the Core cloud deployment with an authenticated **Remote MCP Server** (`src/mcp`, [`ADR-005`](docs/04-adr/ADR-005-remote-mcp-server.md)) and an **In-App AI Agent** (`src/agent`, [`ADR-007`](docs/04-adr/ADR-007-in-app-ai-agent.md)) exposed over standard HTTPS port `443` through Caddy 2. Both services run on `app_net` only with `read_only` root filesystems, zero published host ports, and zero database drivers or credentials — every MCP tool call is forwarded exclusively to the Application HTTP API (`http://api:8080/api`) using the caller's own scoped Bearer token.
+
+### Bonus Architecture (3 Clients & Auth Boundaries)
+
+![UniCircle M4 Bonus Architecture](docs/05-diagrams/architecture-hld-bonus.png)
+
+*(Source: [`docs/05-diagrams/architecture-hld-bonus.puml`](docs/05-diagrams/architecture-hld-bonus.puml) · Component details: [`src/mcp/README.md`](src/mcp/README.md) · ADRs: [`ADR-005`](docs/04-adr/ADR-005-remote-mcp-server.md), [`ADR-006`](docs/04-adr/ADR-006-public-dns-cloudflare.md), [`ADR-007`](docs/04-adr/ADR-007-in-app-ai-agent.md))*
+
+### Prerequisites
+
+| Requirement | Purpose |
+| :--- | :--- |
+| **Docker Engine & Compose** (`>= v2.24.4`) | Runs the 5-service stack (`proxy`, `api`, `mcp`, `agent`, `db`) locally and the 4-service App tier on `unicircle-app-ec2` |
+| **Node.js 22** *(optional, local dev/tests)* | Runs `npm test` (Vitest) and `npm run typecheck` inside `src/mcp/` and `src/agent/` |
+| **Cloudflare DNS-Only Domain (`ADR-006`)** | Stable public HTTPS hostname (`https://${APP_DOMAIN}/mcp`) via `proxied=false` A record synced by [`infra/dns/update_dns.sh`](infra/dns/update_dns.sh) |
+| **OpenAI-Compatible LLM API Key** *(for in-app agent)* | Passed **only** to the `agent` container via `LLM_API_KEY` (supports Gemini, Groq, OpenRouter, OpenAI, or local Ollama); not required for `/mcp` direct clients |
+| **Claude or Codex Account** *(optional, external portability)* | Verifies external MCP client connectivity over HTTPS `:443` against `https://${APP_DOMAIN}/mcp` |
+
+### Environment Variables (`MCP_*`, `AGENT_*`, `LLM_*`)
+
+All Bonus configuration is parameterized in [`.env.example`](.env.example). **Never commit `.env`, personal Bearer tokens (`uc_pat_*`), or `LLM_API_KEY` to Git.** In `compose.yaml`, `LLM_API_KEY` is passed strictly to the `agent` service (never to `api`, `mcp`, or the browser).
+
+| Variable | Default (`.env.example`) | Service | Purpose |
+| :--- | :--- | :---: | :--- |
+| `MCP_PORT` | `8090` | `mcp` | Internal listen port behind Caddy (`/mcp`) |
+| `MCP_API_BASE_URL` | `http://api:8080/api` | `mcp` | Application HTTP API base URL (API-only boundary; never DB) |
+| `MCP_REQUEST_TIMEOUT_MS` | `10000` | `mcp` | Upstream API timeout in milliseconds |
+| `MCP_MAX_BODY_BYTES` | `65536` | `mcp` | Max JSON request body size accepted on `/mcp` |
+| `MCP_RATE_LIMIT_PER_MIN` | `60` | `mcp` | Per-IP `/mcp` rate limit (`429` when exceeded) |
+| `AGENT_PORT` | `8091` | `agent` | Internal listen port behind Caddy (`/api/agent/*`) |
+| `MCP_SERVER_URL` | `http://mcp:8090/mcp` | `agent` | Internal Streamable HTTP MCP URL used for runtime `tools/list` & `tools/call` |
+| `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | `agent` | OpenAI-compatible `/v1/chat/completions` base URL |
+| `LLM_MODEL` | `gemini-2.5-flash` | `agent` | Model identifier sent to the LLM endpoint |
+| `LLM_API_KEY` | `replace_with_local_key_if_needed` | `agent` | Provider API key (**isolated to `agent` only**; never logged or committed) |
+| `MAX_AGENT_STEPS` | `6` | `agent` | Max tool-calling iterations per chat turn (bounded `1..10`) |
+| `AGENT_REQUEST_TIMEOUT_MS` | `25000` | `agent` | Per-request timeout for upstream MCP and LLM calls (ms) |
+| `AGENT_RATE_LIMIT_PER_MIN` | `20` | `agent` | Per-client `/api/agent/chat` rate limit per minute |
+
+### How to Run Locally
+
+1. Copy `.env.example` to `.env`, set `DB_PASSWORD`, `SEED_SAMPLE_DATA=true`, `SEED_USER_PASSWORD`, and (if testing the in-app assistant) your untracked `LLM_API_KEY`.
+2. Build and start all five services (`proxy`, `api`, `mcp`, `agent`, `db`):
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
+3. Verify health checks and confirm unauthenticated `/mcp` requests are rejected with `401`:
+   ```bash
+   curl -ksS https://localhost/health                         # Expected: 200 {"status":"ok"}
+   curl -sk -i -X POST https://localhost/mcp                  # Expected: HTTP/1.1 401 (UNAUTHENTICATED)
+   docker compose exec mcp wget -qO- http://127.0.0.1:8090/health    # Expected: 200 {"status":"ok"}
+   docker compose exec agent wget -qO- http://127.0.0.1:8091/health  # Expected: 200 {"status":"ok"}
+   ```
+4. Open `https://localhost`, sign in as `student1@example.test`, mint a token on **`/tokens`**, and open **`/assistant`** to test the In-App AI Assistant panel (the token is held in React memory only and never written to `localStorage`).
+
+### How to Deploy on EC2
+
+On the 2-EC2 Learner Lab topology (`unicircle-app-ec2` + `unicircle-db-ec2`), `infra/compose.app-ec2.yaml` runs `proxy`, `api`, `mcp`, and `agent` together on `app_net`:
+
+1. After every 4-hour Learner Lab stop/start cycle, boot instances and refresh the Cloudflare DNS-only A record (`ADR-006`):
+   ```bash
+   ./infra/ec2/manage_instances.sh start    # Refreshes APP_PUBLIC_IP & sg-app /32 SSH
+   ./infra/dns/update_dns.sh --wait         # Syncs <APP_DOMAIN> -> <EC2_APP_PUBLIC_IP> (proxied=false)
+   ```
+2. On `unicircle-app-ec2`, add `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` (untracked, `chmod 600`) to `~/unicircle/.env`, then rebuild and start the app-tier containers:
+   ```bash
+   docker compose -f compose.yaml -f infra/compose.app-ec2.yaml up -d --build
+   docker compose -f compose.yaml -f infra/compose.app-ec2.yaml ps
+   ```
+3. Verify public TLS routing and auth rejection:
+   ```bash
+   curl -sS -i -X POST "https://${APP_DOMAIN}/mcp"   # Expected: HTTP/2 401 (UNAUTHENTICATED)
+   ```
+
+### MCP Endpoint URL
+
+```text
+https://${APP_DOMAIN}/mcp
+```
+
+- **Transport:** MCP Streamable HTTP (`POST` over standard HTTPS port `443`; Caddy proxies `/mcp` to `mcp:8090` with `flush_interval -1`).
+- **Authentication:** `Authorization: Bearer <token>` required on every request (`401` if missing, malformed, expired, or revoked).
+
+### MCP Tool Table (5 Student Core Tools)
+
+All 5 tools are defined in [`src/mcp/src/tools.ts`](src/mcp/src/tools.ts) with strict `zod` schemas (`additionalProperties: false`), bounded untrusted-output framing, and redacted JSON audit logs.
+
+| Tool Name | Description | Typed Input Schema (`zod`, strict) | Read / Write | Required Role & Token Scope |
+| :--- | :--- | :--- | :---: | :--- |
+| `search_activities` | Search published UniCircle activities via `GET /api/activities` | `{ q?: string(1–100), category?: string(1–50), family_id?: uuid, status?: "draft"\|"published"\|"archived", from?: iso8601, to?: iso8601, limit?: int(1–50), offset?: int(0–10000) }` | Read | Student / Organizer / Admin (`read_only` or `read_write`) |
+| `get_activity_availability` | Fetch one activity's capacity, registered count, and remaining seats via `GET /api/activities/{activityId}` | `{ activity_id: uuid }` | Read | Student / Organizer / Admin (`read_only` or `read_write`) |
+| `list_my_registrations` | List the caller's own registrations and embedded activity summaries via `GET /api/users/me/registrations` | `{}` *(no arguments)* | Read | Student (`read_only` or `read_write`) |
+| `register_for_activity` | Register the caller for an activity via `POST /api/activities/{activityId}/registrations` (`409` on `ACTIVITY_FULL` / `DUPLICATE_REGISTRATION`) | `{ activity_id: uuid }` | Write *(Mutating)* | Student (`read_write` only) |
+| `cancel_registration` | Cancel one of the caller's own registrations via `DELETE /api/registrations/{registrationId}` (`403` on other users' IDs, `404` if unknown) | `{ registration_id: uuid }` | Write *(Mutating)* | Student owner (`read_write` only) |
+
+### Token Setup (Per-User Scoped Bearer Tokens)
+
+Tokens (`uc_pat_<random>`, `ADR-004`/`ADR-005`) are stored server-side as SHA-256 hashes only, expire in at most 30 days, and can **only** be minted, listed, or revoked from an authenticated browser cookie session (a Bearer token cannot mint new tokens):
+
+1. **Sign in** to UniCircle (`https://${APP_DOMAIN}` or `https://localhost`) as a synthetic student (e.g., `student1@example.test`).
+2. **Create a token** in the Web UI at **`/tokens`** (or via cookie + CSRF `POST /api/auth/tokens` with `{"name":"claude-demo","scope":"read_only"}` or `"scope":"read_write"`). Copy the plaintext token immediately — it is shown **once**.
+   - Use **`read_only`** for discovery/read-only testing (any mutating tool call returns `403 INSUFFICIENT_TOKEN_SCOPE`).
+   - Use **`read_write`** when testing `register_for_activity` and `cancel_registration`.
+3. **Rotate or revoke** a token at any time from **`/tokens`** (or `DELETE /api/auth/tokens/{tokenId}`). Revocation takes effect immediately on the next `/mcp` call (`401`).
+4. **Secret hygiene:** Never store tokens in `localStorage`, Git-tracked files, or `~/.codex/config.toml`. Use React memory for the in-app assistant and environment variables for CLI clients.
+
+### Connecting Claude as a Custom Connector
+
+1. Open **Claude** (web or desktop) and navigate to **Settings → Connectors → Add custom connector**.
+2. Give the connector a name (e.g., `UniCircle Campus Hub`) and enter the Remote MCP URL: `https://${APP_DOMAIN}/mcp`.
+3. Configure authentication by adding a fixed HTTP header: `Authorization: Bearer <your-uc_pat-token>` (minted at `/tokens` for a synthetic student account).
+4. Save and enable the connector, then verify Claude discovers all 5 UniCircle Student Core tools (`search_activities`, `get_activity_availability`, `list_my_registrations`, `register_for_activity`, `cancel_registration`).
+5. Test with a read prompt first (*"List available UniCircle activities and check seat availability"*), then test registration/cancellation with a `read_write` token; revoke the token at `/tokens` after your demo.
+
+### Connecting Codex as an MCP Client
+
+Configure Codex in `~/.codex/config.toml` using **`bearer_token_env_var`** so the raw token is never written to the config file:
+
+```toml
+[mcp_servers.unicircle]
+url = "https://<APP_DOMAIN>/mcp"
+bearer_token_env_var = "UNICIRCLE_MCP_TOKEN"
+```
+
+Export the token in your shell session and verify the connection inside Codex with `/mcp`:
+
+```bash
+export UNICIRCLE_MCP_TOKEN="<your-uc_pat-token>"
+codex
+# Inside Codex, run: /mcp
+# Confirm "unicircle" is connected and lists the 5 Student Core tools.
+```
+
+### MCP & Agent Troubleshooting
+
+- **4-hour Learner Lab IP reset / DNS TTL propagation:** After restarting EC2 instances, run `./infra/ec2/manage_instances.sh start` and `./infra/dns/update_dns.sh --wait` so `<APP_DOMAIN>` points to the new ephemeral `APP_PUBLIC_IP`. If your local resolver caches the old IP for up to 60s (TTL `60`), verify public resolution with Cloudflare DoH (`https://cloudflare-dns.com/dns-query?name=${APP_DOMAIN}&type=A`) before reconnecting Claude/Codex.
+- **`401 UNAUTHENTICATED` on `/mcp` or `/api/agent/chat`:** The `Authorization: Bearer <token>` header is missing, malformed, expired, or revoked. Mint a fresh token at `/tokens`, re-export `UNICIRCLE_MCP_TOKEN` (for Codex) or update the Claude connector header, and retry.
+- **`403 INSUFFICIENT_TOKEN_SCOPE` when registering or cancelling:** You are using a `read_only` token for a mutating tool (`register_for_activity` / `cancel_registration`). Mint a `read_write` token at `/tokens` (this `403` is expected and proves least-privilege scope enforcement).
+- **TLS / Let's Encrypt certificate failure on `/mcp`:** Caddy requires inbound TCP port `80` (for ACME HTTP-01) and port `443` open in `sg-app`, and Cloudflare DNS must be **DNS-only (`proxied=false`)** pointing to `APP_PUBLIC_IP`. External MCP clients (Claude/Codex) require a valid public CA certificate on port `443` (self-signed certificates are rejected).
