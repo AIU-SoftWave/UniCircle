@@ -24,6 +24,7 @@ This directory contains idempotent, parameterized **AWS CLI v2** scripts that pr
 | `infra/storage/teardown_storage.sh` | Yes | Deletes all S3 object versions + delete markers then the bucket, and detaches/deletes the EBS data volume; called by `infra/teardown.sh` |
 | `infra/caddy/Caddyfile` & `Dockerfile` | Yes | Multi-stage React/Vite + `caddy:2-alpine` reverse proxy: serves SPA, proxies `/api/*` & `/health`, blocks `/health/ready` (`404`), sets security headers, uses `{$APP_DOMAIN:localhost}` |
 | `infra/verify_milestone_b.sh` | Yes | Captures redacted Markdown AWS CLI snapshots (scrubs 12-digit Account IDs and `OPERATOR_CIDR`) |
+| `infra/ops/` | Yes | T5 EBS snapshot/restore drill (`ebs_snapshot_restore.sh`), T7 AWS CLI automation demo (`t7_cli_demo.sh`), and `Project=CSE363` orphan audit (`verify_no_orphans.sh`) — see [`infra/ops/README.md`](ops/README.md) |
 | `infra/terraform/` | Yes *(state/tfvars gitignored)* | **Optional** Terraform IaC ([`ADR-003`](../docs/04-adr/ADR-003-iac-strategy.md), Issue #36) codifying the same VPC/EC2/EBS/S3 topology with `ManagedBy=terraform`; complements (never replaces) these R7 CLI scripts — see [`infra/terraform/README.md`](terraform/README.md) |
 | `infra/teardown.sh` | Yes | Deletes EC2, persistent storage (S3 bucket versions + EBS data volume), VPC Endpoint, SGs (breaking circular SG references), route tables, subnets, IGW, and VPC in reverse dependency order (`T7`/`R8`) |
 
