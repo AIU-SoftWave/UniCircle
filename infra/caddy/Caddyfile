@@ -12,7 +12,7 @@
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		X-Frame-Options "DENY"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; font-src 'self'; connect-src 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; form-action 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com https://*.s3.us-west-2.amazonaws.com; font-src 'self'; connect-src 'self' https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com https://*.s3.us-west-2.amazonaws.com; form-action 'self' https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com https://*.s3.us-west-2.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 	}
 	header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
