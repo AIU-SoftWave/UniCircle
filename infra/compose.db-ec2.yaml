@@ -1,8 +1,9 @@
 services:
   api: !reset null
   proxy: !reset null
-  # The MCP server runs on the App EC2 behind Caddy only, never on the DB host.
+  # The MCP server and AI agent run on the App EC2 behind Caddy only, never on the DB host.
   mcp: !reset null
+  agent: !reset null
   db:
     ports:
       - target: 5432

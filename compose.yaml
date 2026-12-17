@@ -79,6 +79,39 @@ services:
       start_period: 20s
     logging: *logging
 
+  agent:
+    build:
+      context: ./src/agent
+    image: unicircle-agent:0.1
+    # Explicit allowlist only: the in-app AI agent calls the Remote MCP Server
+    # on app_net with the caller's per-user Bearer token and never receives
+    # database credentials or S3_BUCKET (ADR-007).
+    environment:
+      AGENT_PORT: "8091"
+      MCP_SERVER_URL: "http://mcp:8090/mcp"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
+      LLM_MODEL: "${LLM_MODEL:-gemini-2.5-flash}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      MAX_AGENT_STEPS: "${MAX_AGENT_STEPS:-6}"
+      AGENT_REQUEST_TIMEOUT_MS: "${AGENT_REQUEST_TIMEOUT_MS:-25000}"
+      AGENT_RATE_LIMIT_PER_MIN: "${AGENT_RATE_LIMIT_PER_MIN:-20}"
+    # NO ports: the AI agent stays internal, reachable only through Caddy.
+    networks: [app_net]
+    depends_on:
+      mcp:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8091/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *logging
+
   proxy:
     build:
       context: .
@@ -98,6 +131,8 @@ services:
       api:
         condition: service_healthy
       mcp:
+        condition: service_healthy
+      agent:
         condition: service_healthy
     networks: [app_net]
     restart: unless-stopped
