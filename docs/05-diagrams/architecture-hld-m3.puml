@@ -1,0 +1,143 @@
+@startuml
+!include <awslib14/AWSCommon>
+!include <awslib14/Groups/AWSCloud>
+!include <awslib14/Groups/VPC>
+!include <awslib14/Groups/PublicSubnet>
+!include <awslib14/Groups/PrivateSubnet>
+!include <awslib14/Groups/EC2InstanceContents>
+!include <awslib14/General/Users>
+!include <awslib14/General/Genericdatabase>
+!include <awslib14/NetworkingContentDelivery/VPCInternetGateway>
+!include <awslib14/NetworkingContentDelivery/VPCEndpoints>
+!include <awslib14/Storage/SimpleStorageServiceBucket>
+!include <awslib14/Storage/ElasticBlockStoreVolume>
+!include <awslib14/Storage/ElasticBlockStoreSnapshot>
+!include <awslib14/SecurityIdentityCompliance/IdentityandAccessManagement>
+
+left to right direction
+hide stereotype
+
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam defaultFontSize 16
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
+skinparam padding 6
+skinparam nodesep 22
+skinparam ranksep 26
+skinparam ArrowColor #1E293B
+skinparam ArrowThickness 1.8
+skinparam ArrowFontColor #0F172A
+skinparam ArrowFontSize 13
+
+skinparam rectangle<<AWSCloudGroup>> {
+  BorderColor #232F3E
+  BackgroundColor #FFFFFF
+  FontColor #232F3E
+}
+skinparam rectangle<<VPCGroup>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F8F5FF
+  FontColor #5B21B6
+}
+skinparam rectangle<<PublicSubnetGroup>> {
+  BorderColor #248814
+  BackgroundColor #F2F8F0
+  FontColor #166534
+}
+skinparam rectangle<<PrivateSubnetGroup>> {
+  BorderColor #0073BB
+  BackgroundColor #F0F7FC
+  FontColor #075985
+}
+skinparam rectangle<<EC2InstanceContentsGroup>> {
+  BorderColor #ED7100
+  BackgroundColor #FFF7EE
+  FontColor #9A3412
+}
+skinparam rectangle<<Users>> {
+  BorderColor #232F3E
+  BackgroundColor #FFFFFF
+  FontColor #0F172A
+}
+skinparam rectangle<<VPCInternetGateway>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F6F2FF
+  FontColor #0F172A
+}
+skinparam rectangle<<VPCEndpoints>> {
+  BorderColor #8C4FFF
+  BackgroundColor #F6F2FF
+  FontColor #0F172A
+}
+skinparam rectangle<<Genericdatabase>> {
+  BorderColor #3B48CC
+  BackgroundColor #F2F4FC
+  FontColor #0F172A
+}
+skinparam rectangle<<SimpleStorageServiceBucket>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<ElasticBlockStoreVolume>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<ElasticBlockStoreSnapshot>> {
+  BorderColor #3F8624
+  BackgroundColor #F1F8EE
+  FontColor #0F172A
+}
+skinparam rectangle<<IdentityandAccessManagement>> {
+  BorderColor #DD344C
+  BackgroundColor #FDF2F4
+  FontColor #0F172A
+}
+
+Users(endUser, "End User", "Student / Organizer")
+rectangle "<b>Cloudflare DNS</b>\nDNS-Only (TTL 60)\nADR-006" as dns #F6F2FF;line:8C4FFF
+
+AWSCloudGroup(awsCloud, "AWS Cloud (Learner Lab — us-east-1a)") {
+
+  VPCGroup(vpc, "Custom VPC (0 NAT Gateways · 0 Elastic IPs)") {
+
+    VPCInternetGateway(igw, "IGW", "HTTPS 443/80")
+
+    PublicSubnetGroup(pubSubnet, "Public Subnet (sg-app)") {
+      EC2InstanceContentsGroup(appHost, "unicircle-app-ec2 (t3.small · LabRole)") {
+        rectangle "<b>Caddy 2</b>\nLet's Encrypt TLS\n+ React SPA" as caddy #F6F2FF;line:8C4FFF
+        rectangle "<b>.NET 10 API</b>\napp_net:8080" as api #FFF7EE;line:ED7100
+      }
+    }
+
+    PrivateSubnetGroup(privSubnet, "Private Subnet (sg-db · No Public IP)") {
+      EC2InstanceContentsGroup(dbHost, "unicircle-db-ec2 (t3.micro · LabRole)") {
+        Genericdatabase(db, "PostgreSQL 16", "SG-to-SG 5432")
+      }
+      ElasticBlockStoreVolume(ebs, "EBS gp3 (10 GiB)", "/mnt/db-data")
+      VPCEndpoints(vpce, "S3 Gateway VPCE", "$0/hr (dnf)")
+    }
+  }
+
+  SimpleStorageServiceBucket(s3, "Private Versioned S3", "SSE-S3 · Block Public ON", "Posters, Rulebooks,\nCVs, Roster CSVs")
+  ElasticBlockStoreSnapshot(ebsSnap, "EBS Snapshots", "T5 Restore Drill")
+  IdentityandAccessManagement(iam, "LabInstanceProfile", "LabRole · IMDSv2")
+}
+
+endUser .left.> dns : DNS lookup
+endUser --> igw : HTTPS :443
+igw --> caddy : TLS
+caddy --> api : Docker app_net
+api -right-> db : Private :5432\n(sg-app -> sg-db)
+db --> ebs : Mount
+ebs ..> ebsSnap : Snapshots
+
+api --> s3 : Presign & Put\n(IGW + LabRole)
+endUser ..> s3 : Presigned URLs\n(15-min TTL)
+dbHost ..> vpce : Private dnf
+vpce ..> s3 : S3 Route
+
+iam -[hidden]left- ebsSnap
+@enduml

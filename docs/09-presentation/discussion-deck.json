@@ -1,0 +1,346 @@
+{
+  "title": "UniCircle — CSE363 Cloud Computing Final Discussion",
+  "course": "Alamein International University (AIU) · CSE363 Cloud Computing",
+  "footer": "AIU CSE363 · UniCircle Student Activity Hub · 17 December 2026",
+  "slides": [
+    {
+      "layout": "title",
+      "course": "Alamein International University · CSE363 Cloud Computing",
+      "title": "UniCircle — Student Activity Hub",
+      "subtitle": "Fresh clone deploys in 19m12s [measured] · 8/8 Core Tests PASS · $5.37 est. / $10 budget",
+      "meta_lines": [
+        "**Team Roster (6 CSE363 Lead Areas):**",
+        "1. Ahmed Saleh — Solution Architect (Leader)   ·   2. Omar Mokhtar — AWS Compute & Networking",
+        "3. Mohamed Abdelhady — Identity & Storage   ·   4. Yomna Elmenawy — Docker & Deployment",
+        "5. Mohamed Hany — Automation & Cost   ·   6. Sondous Adel — Testing & Documentation",
+        "17 December 2026   ·   AWS Academy Learner Lab (us-east-1 / us-east-1a)"
+      ],
+      "notes": "OWNER: Ahmed Saleh (@AbooSalh) | SECTION 1 (Slides 1–3) | TARGET TIME: 0:30 (Cumulative 0:00 -> 0:30)\n\nTALKING POINTS:\n- Welcome the panel and introduce UniCircle, our cloud-hosted Student Activity Hub built for AIU CSE363 on AWS Academy Learner Lab.\n- Lead with our headline measured proof: a fresh clone deploys end-to-end on AWS in 19 min 12 s, all eight mandatory tests (T1–T8) pass, and project spend stays at $5.37 out of our $10 budget.\n- Briefly acknowledge all six lead owners speaking in order today.\n\nEXACT NUMBERS TO QUOTE:\n- 19m12s (1,152 s) fresh-clone redeploy [measured] (M3_FRESH_CLONE_REDEPLOY.md)\n- 8/8 Core verification tests (T1–T8) PASS on 2026-12-17 [measured] (TEST_RECORD_TEMPLATE.md)\n- $5.37 estimated project spend (53.7% of $10 budget) [estimated] (COST_ESTIMATE.md §6.3)\n\nHANDOFF CUE:\n\"Let me start by framing the campus problem we solved and our R1–R8 scope.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 1 · Problem & Architecture | Ahmed Saleh (@AbooSalh)",
+      "title": "Campus Problem & CSE363 Scope (R1–R8)",
+      "subtitle": "One HTTPS hub replacing scattered chats, lost seat counts, and conflicting files",
+      "left_bullets": [
+        "**Campus Pain Points**",
+        { "level": 1, "text": "Missed deadlines scattered across chat groups" },
+        { "level": 1, "text": "Lost seat counts and manual registration sheets" },
+        { "level": 1, "text": "Conflicting copies of posters and rulebooks" },
+        "**Users & Synthetic Scope**",
+        { "level": 1, "text": "**Students:** browse, register/cancel, upload synthetic CV" },
+        { "level": 1, "text": "**Organizers & Admins:** publish, set seats, version files, export CSV" },
+        { "level": 1, "text": "**11 Must FRs** (`FR-01`–`FR-11`) traced to `T1`–`T8`" }
+      ],
+      "right_bullets": [
+        "**CSE363 Core Requirements (R1–R8)**",
+        { "level": 1, "text": "**R1 EC2:** Public HTTPS (`Caddy 2`, `.NET 10`, React)" },
+        { "level": 1, "text": "**R2 VPC:** Custom `10.0.0.0/16`, public + private subnets" },
+        { "level": 1, "text": "**R3 IAM:** `LabInstanceProfile`, IMDSv2, zero static keys" },
+        { "level": 1, "text": "**R4 EBS:** `10 GiB` encrypted `gp3` + `T5` snapshot restore" },
+        { "level": 1, "text": "**R5 S3:** Private versioned SSE-S3 + 15-min presigned URLs" },
+        { "level": 1, "text": "**R6 Docker:** Multi-container Compose, healthchecks, non-root" },
+        { "level": 1, "text": "**R7–R8 Ops:** AWS CLI v2 scripts, `T8` drill, `$5.37` cost" }
+      ],
+      "callout": "ADR-approved stack: .NET 10, React + Vite, PostgreSQL 16, Caddy 2. Optional M4 MCP + AI Agent deferred to ADR-005 / ADR-007.",
+      "notes": "OWNER: Ahmed Saleh (@AbooSalh) | SECTION 1 (Slides 1–3) | TARGET TIME: 0:40 (Cumulative 0:30 -> 1:10)\n\nTALKING POINTS:\n- Campus student families currently juggle group chats, spreadsheets, and personal links (PROPOSAL.md §1); UniCircle unifies discovery, seat-limited registration, and versioned document sharing.\n- Every account is synthetic (*@example.test) across three roles: Student, Organizer, and Admin (docs/02-srs/SRS.md §4.1).\n- Walk through how our implementation satisfies all eight graded requirements R1–R8 while keeping the M4 AI Agent/MCP bonus cleanly scoped to ADR-005/ADR-007.\n\nEXACT NUMBERS TO QUOTE:\n- 3 roles (Student, Organizer, Admin), 11 Must FRs (FR-01–FR-11), 8 NFRs (NFR-01–NFR-08) [source: docs/02-srs/SRS.md]\n- 6 core ADRs recorded under docs/04-adr/ (ADR-000 to ADR-004, ADR-006)\n\nHANDOFF CUE:\n\"Next, here is how those requirements map onto our live two-EC2 AWS topology.\""
+    },
+    {
+      "layout": "diagram",
+      "image_width_ratio": 0.63,
+      "badge": "Section 1 · Problem & Architecture | Ahmed Saleh (@AbooSalh)",
+      "title": "AWS Architecture: 2-EC2 Split VPC",
+      "subtitle": "Public app tier, isolated private DB tier, zero NAT Gateway, zero Elastic IP",
+      "bullets": [
+        "**Single-AZ VPC (us-east-1a):** Custom `10.0.0.0/16` with `$0` cross-AZ transfer",
+        "**Public App EC2 (t3.small):** `Caddy 2` (Let's Encrypt TLS + React) & `.NET 10` API",
+        "**Private DB EC2 (t3.micro):** No public IP; `PostgreSQL 16` on `10 GiB gp3` (`/mnt/db-data`)",
+        "**Zero-NAT / Zero-EIP:** Saves `$36.50/mo`; uses `$0/hr` `vpce-s3`, Cloudflare DNS-only & `LabRole`"
+      ],
+      "image": {
+        "path": "docs/05-diagrams/architecture-hld-m3.png",
+        "caption": "Simplified M3 HLD (architecture-hld-m3.png) · Full verified LLD: docs/05-diagrams/architecture-final-m3.png"
+      },
+      "notes": "OWNER: Ahmed Saleh (@AbooSalh) | SECTION 1 (Slides 1–3) | TARGET TIME: 0:50 (Cumulative 1:10 -> 2:00)\n\nTALKING POINTS:\n- Walk left-to-right across this simplified M3 HLD (full detailed LLD with CIDRs, route tables, and SG rule tables lives in docs/05-diagrams/architecture-final-m3.png from Issue #63).\n- Explain why we implemented the CSE363 bonus 2-EC2 split: the public t3.small host terminates HTTPS in Caddy and proxies /api to the .NET 10 API, while PostgreSQL 16 runs on a dedicated t3.micro in the private subnet with zero public IP and zero internet route.\n- Highlight our Learner Lab cost engineering: zero NAT Gateway (saving $32.85/month base), zero Elastic IP (saving $3.65/month), a free $0/hr S3 Gateway Endpoint on the private route table for dnf packages, and a Cloudflare DNS-only A record (ADR-006) updated on restart.\n\nEXACT NUMBERS TO QUOTE:\n- 2 EC2 hosts (t3.small public + t3.micro private), 2 subnets, 0 NAT Gateways, 0 Elastic IPs [measured] (M3_FINAL_DEPLOYMENT.md)\n- Avoided charges: NAT Gateway $32.85/mo base + idle Elastic IP $3.65/mo = $36.50/mo [estimated from AWS pricing S4]\n\nHANDOFF CUE:\n\"Now I will hand over to Yomna to walk through our live request path and run the end-to-end demo.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 2 · Live Workflow & Demo | Yomna Elmenawy (@yomnaElmenawy)",
+      "title": "Request Flow & Health Boundary",
+      "subtitle": "Live public HTTPS + React SPA path, plus SSH loopback tunnel for DB readiness",
+      "left_bullets": [
+        "**Public HTTPS User Path**",
+        { "level": 1, "text": "Browser -> Cloudflare DNS-only (`TTL 60`) -> `sg-app:443`" },
+        { "level": 1, "text": "`Caddy 2` terminates Let's Encrypt TLS (`HTTP 80 -> 308`)" },
+        { "level": 1, "text": "Caddy serves React SPA & proxies `/api/*` over internal Docker network (`unicircle_app_net:8080`)" },
+        { "level": 1, "text": "API queries `PostgreSQL 16` via private VPC (`sg-app -> sg-db:5432`)" },
+        { "level": 1, "text": "Files bypass App EC2 via 15-min presigned S3 URLs" }
+      ],
+      "right_bullets": [
+        "**Health & Auth Boundaries**",
+        { "level": 1, "text": "Public `GET /health` -> **200** `{\"status\":\"ok\"}`" },
+        { "level": 1, "text": "Public `GET /health/ready` -> **404** (blocked by Caddy)" },
+        { "level": 1, "text": "Host loopback `127.0.0.1:8080` reserved strictly for operator SSH tunnel (`-L 18080:127.0.0.1:8080`)" },
+        { "level": 1, "text": "Tunneled `/health/ready` -> **200** `{\"status\":\"ready\",\"database\":\"ok\"}`" },
+        { "level": 1, "text": "Cookie sessions + RBAC + `X-CSRF-TOKEN` on mutations" }
+      ],
+      "callout": "Security boundary: zero public DB exposure, and Caddy blocks /health/ready externally so DB readiness stays operator-only.",
+      "notes": "OWNER: Yomna Elmenawy (@yomnaElmenawy) | SECTION 2 (Slides 4–5) | TARGET TIME: 0:45 (Cumulative 2:00 -> 2:45)\n\nTALKING POINTS:\n- Trace a live request from the user's browser through Cloudflare DNS-only to Caddy on port 443, into the .NET 10 API over the internal Docker network (unicircle_app_net, service api:8080), and across the private VPC to PostgreSQL on 5432.\n- Clarify the host loopback binding (127.0.0.1:8080): it is NOT used by Caddy—it exists strictly so operators can inspect /health/ready over an authenticated SSH tunnel (-L 18080:127.0.0.1:8080) while Caddy returns 404 for /health/ready publicly.\n- Mention that file payloads go straight between browser and S3 via 15-minute presigned URLs so large files never tax the t3.small host.\n\n10-SECOND DEMO FALLBACK RULE (PRIVATE OPERATOR CONTINGENCY — see docs/08-report/PRESENTATION_RUNBOOK.md):\n- If any live step on Slide 5 stalls > 10 seconds (ephemeral lab IP rotation, session timeout, or venue DNS/Wi-Fi), type 16 + Enter in PowerPoint Presenter View to jump straight to Slide 16.\n\nEXACT NUMBERS TO QUOTE:\n- Public /health -> HTTP/2 200, HTTP :80 -> 308 redirect, public /health/ready -> 404, SSH loopback /health/ready -> 200 {\"status\":\"ready\",\"database\":\"ok\"} [measured] (M3_FINAL_DEPLOYMENT.md)\n- Let's Encrypt certificate issuer: C=US, O=Let's Encrypt, CN=YE2 [measured] (M3_T1_REACHABILITY.md)\n- Auth: cookie session + RBAC + X-CSRF-TOKEN (ADR-004)\n\nHANDOFF CUE:\n\"Let's execute this live across both the student and organizer workflows.\""
+    },
+    {
+      "layout": "table",
+      "badge": "Section 2 · Live Workflow & Demo | Yomna Elmenawy (@yomnaElmenawy)",
+      "title": "Live Demo: T1 & Two SRS Workflows",
+      "subtitle": "Public HTTPS, SSH loopback readiness, student sign-up & organizer lifecycle",
+      "table": {
+        "headers": ["Step", "Actor / Channel", "Live Action", "Expected Verified Result"],
+        "rows": [
+          ["1. Public TLS", "Operator (`curl`)", "`GET /health` (HTTPS + `:80`) & `/health/ready`", "`200 {\"status\":\"ok\"}`, HTTP `308`, `/health/ready` `404`"],
+          ["2. DB Ready", "Operator (SSH `-L`)", "`GET http://127.0.0.1:18080/health/ready`", "`200 {\"status\":\"ready\",\"database\":\"ok\"}`"],
+          ["3. Student", "`student1@example.test`", "Sign in -> open **CSE363 Demo** -> Register", "Seat count increments; listed in **My Registrations**"],
+          ["4. Organizer", "`organizer1@example.test`", "Sign in -> edit seat capacity -> upload poster", "Capacity saved; S3 presigned POST `204` + confirm `200`"],
+          ["5. Roster", "`organizer1@example.test`", "Export attendee roster (CSV) -> Download", "Versioned S3 CSV object; presigned GET `200`"],
+          ["6. Archive", "`organizer1@example.test`", "Archive activity -> Sign out", "Status `archived`; hidden from student catalog"]
+        ]
+      },
+      "callout": "All accounts are synthetic (*@example.test); passwords stay untracked outside Git.",
+      "notes": "OWNER: Yomna Elmenawy (@yomnaElmenawy) | SECTION 2 (Slides 4–5) | TARGET TIME: 2:15 live demo (Cumulative 2:45 -> 5:00)\n\nTALKING POINTS:\n- Step 1–2 (Terminal, ~30 s): Confirm public HTTPS /health (200), HTTP redirect (308), public /health/ready blocked (404), and SSH loopback tunnel http://127.0.0.1:18080/health/ready (200 database: ok).\n- Step 3 (Browser, ~45 s): Sign in as student1@example.test, open the pre-staged CSE363 Demo activity, click Register, and confirm it appears under My Registrations.\n- Step 4–6 (Browser, ~60 s): Switch to organizer1@example.test, edit capacity, upload a synthetic poster directly to S3, export & download the attendee CSV roster, and archive the activity.\n- FALLBACK TRIGGER: If any command or browser click stalls for more than 10 seconds, do not debug live—type 16 + Enter to jump immediately to Slide 16 and narrate the verified Playwright screenshots and API outputs.\n\nEXACT NUMBERS TO QUOTE:\n- T1 student workflow verified in headless Chromium (5 screenshots, 1 / 40 seats taken) [measured] (M3_T1_REACHABILITY.md)\n- Organizer workflow verified across all 6 UI steps (capacity 40 -> 55, poster upload, CSV roster HTTP 200, archive) [measured] (M3_ORGANIZER_BROWSER_WORKFLOW.md)\n\nHANDOFF CUE:\n\"That completes the live user workflow—now Mohamed Abdelhady will cover our containers, EBS persistence, and S3 storage controls.\""
+    },
+    {
+      "layout": "kpi",
+      "badge": "Section 3 · Docker & Storage | Mohamed Abdelhady (@Slim-Hady)",
+      "title": "Docker Compose & Image Hardening (T2)",
+      "subtitle": "Cooperating proxy, API & private DB services with measured image improvements",
+      "kpis": [
+        { "value": "189 MB", "label": "API Runtime Image", "detail": "Down from 1.33 GB (~86% smaller) [measured]" },
+        { "value": "uid 1654", "label": "Non-Root Runtime", "detail": "aspnet:10.0-alpine (was uid 0 root) [measured]" },
+        { "value": "3 / 3", "label": "Healthy Containers", "detail": "proxy, api & db verified live in T2 [measured]" }
+      ],
+      "table": {
+        "headers": ["Container", "Host & Socket Binding", "Healthcheck & Policy", "Measured Proof (T2 / #54)"],
+        "rows": [
+          ["`unicircle-proxy-1`", "App EC2 (`80/tcp`, `443/tcp`)", "Caddy `:2019/config/`, `unless-stopped`", "`healthy` · `via: 1.1 Caddy` · `10.57 MiB` RAM"],
+          ["`unicircle-api-1`", "App EC2 (`127.0.0.1:8080`)", "HTTP `/health`, `unless-stopped`", "`healthy` · `12.756 s` warm rebuild · `46.55 MiB` RAM"],
+          ["`unicircle-db-1`", "DB EC2 (`<DB_PRIVATE_IP>:5432`)", "`pg_isready`, `unless-stopped`", "`healthy` · never bound to `0.0.0.0` · `40.14 MiB` RAM"]
+        ]
+      },
+      "notes": "OWNER: Mohamed Abdelhady (@Slim-Hady) | SECTION 3 (Slides 6–8) | TARGET TIME: 0:50 (Cumulative 5:00 -> 5:50)\n\nTALKING POINTS:\n- Explain our three cooperating Docker Compose services split cleanly across the two EC2 hosts using compose.yaml plus infra/compose.app-ec2.yaml, infra/compose.db-ec2.yaml, and infra/compose.ebs.yaml.\n- Highlight our two measured Dockerfile improvements from Issue #54: moving from a single-stage sdk:10.0 image (1.33 GB, root) to a multi-stage aspnet:10.0-alpine image (189 MB, ~86% smaller) running as non-root uid=1654(app).\n- Emphasize T2 socket proof: ss -ltnp on the DB host confirmed PostgreSQL binds strictly to <EC2_DB_PRIVATE_IP>:5432, never 0.0.0.0, and all three containers report healthy with bounded logs and <100 MiB combined RAM.\n\nEXACT NUMBERS TO QUOTE:\n- 1.33 GB -> 189 MB (~86% / ~7.0x smaller), cold build 29.838 s -> 27.020 s, warm .cs rebuild 12.756 s, uid=1654(app), dotnet test 49/49 post-rebase [measured] (M3_DOCKER_IMAGE_IMPROVEMENTS.md)\n- Steady-state RAM: proxy 10.57 MiB, api 46.55 MiB, db 40.14 MiB [measured] (M3_T8_FAILURE_RECOVERY.md)\n\nHANDOFF CUE:\n\"Next, let's verify that database state survives container recreation, EC2 restarts, and EBS restore drills.\""
+    },
+    {
+      "layout": "kpi",
+      "badge": "Section 3 · Docker & Storage | Mohamed Abdelhady (@Slim-Hady)",
+      "title": "EBS Persistence & Restore (T3 & T5)",
+      "subtitle": "Encrypted gp3 volume at /mnt/db-data survives recreate, stop/start & snapshot",
+      "kpis": [
+        { "value": "0", "label": "Manual Recovery Steps", "detail": "Across recreate & EC2 stop/start [measured]" },
+        { "value": "56 s", "label": "Container Recreation", "detail": "down (no -v) + up -d --wait [measured]" },
+        { "value": "65 s / 4 s", "label": "Snapshot / Restore", "detail": "snap -> new gp3 vol in us-east-1a [measured]" },
+        { "value": "1,303", "label": "Restored File Count", "detail": "Matches live DB & sentinel SHA-256 [measured]" }
+      ],
+      "bullets": [
+        "**EBS Volume:** `10 GiB` encrypted `gp3` mounted at `/mnt/db-data` via UUID `/etc/fstab` (`0700`, `70:70`)",
+        "**T3 Persistence:** Sentinel DB rows & poster SHA-256 survived `56 s` recreate and EC2 stop/start (`38 s` / `319 s` incl. DNS)",
+        "**T5 Snapshot Drill:** Snapshot (`65 s`), restore (`4 s`), read-only verify (`4 s`: `1,303` files, `PG_VERSION=16`), cleanup (`13 s`, `0` orphans)"
+      ],
+      "notes": "OWNER: Mohamed Abdelhady (@Slim-Hady) | SECTION 3 (Slides 6–8) | TARGET TIME: 0:50 (Cumulative 5:50 -> 6:40)\n\nTALKING POINTS:\n- Container writable layers disappear on recreate, so infra/compose.ebs.yaml binds PostgreSQL storage to our dedicated 10 GiB encrypted gp3 volume (/dev/nvme1n1, ext4) at /mnt/db-data via an fstab UUID entry (nofail).\n- Walk through T3: our sentinel activity, student registration, and 1,874 B S3 poster SHA-256 survived both a 56-second container recreation and a complete EC2 stop/start with ephemeral IPv4 rotation and automatic Cloudflare DNS sync (66 s)—requiring zero manual recovery.\n- Walk through T5: our automated infra/ops/ebs_snapshot_restore.sh drill snapshotted the live volume in 65 s, restored a new gp3 volume in 4 s, mounted ro,noload to verify 1,303 files, PG_VERSION 16, and sentinel SHA-256 in 4 s, and cleaned up in 13 s with zero orphans.\n\nEXACT NUMBERS TO QUOTE:\n- T3: 56 s recreate, 38 s stop, 239 s start (2/2 checks), 66 s DNS sync, 319 s total start, 0 manual steps [measured] (M3_T3_PERSISTENCE.md)\n- T5: 65 s snapshot, 4 s restore, 4 s verify (1,303 files, PG_VERSION=16, sentinel SHA-256 match), 13 s cleanup, 0 orphans [measured] (M3_T5_EBS_SNAPSHOT_RESTORE.md)\n\nHANDOFF CUE:\n\"While EBS holds relational data, our binary files live in S3 with versioning and short-lived presigned access.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 3 · Docker & Storage | Mohamed Abdelhady (@Slim-Hady)",
+      "title": "Protected S3 & Versioning (T4, R5)",
+      "subtitle": "Private SSE-S3 bucket with Block Public Access, v1 -> v2 versions & presigned URLs",
+      "left_bullets": [
+        "**Bucket Security Posture**",
+        { "level": 1, "text": "**Block Public Access:** All `4 / 4` flags ON" },
+        { "level": 1, "text": "**Encryption:** Default SSE-S3 (`AES256`) + `BucketOwnerEnforced`" },
+        { "level": 1, "text": "**Versioning:** Enabled for posters, rulebooks, CVs & CSV rosters" },
+        { "level": 1, "text": "**CORS:** Restricted strictly to `https://<APP_DOMAIN>`" },
+        { "level": 1, "text": "**Auth:** Signed via `LabInstanceProfile` (zero static keys)" }
+      ],
+      "right_bullets": [
+        "**Live T4 Verification (7 / 7 PASS)**",
+        { "level": 1, "text": "**v1 -> v2 Upload:** 2 versions preserved on one key (`642 B` / `630 B`)" },
+        { "level": 1, "text": "**Presigned GET (< 15 min):** `HTTP 200` + exact SHA-256 match" },
+        { "level": 1, "text": "**Expired URL (> 15 min):** `HTTP 403` (`Request has expired`)" },
+        { "level": 1, "text": "**Direct Unsigned URL:** `HTTP 403 AccessDenied`" },
+        { "level": 1, "text": "**App RBAC:** Unauthorized uploads `403`; archived download `404`" }
+      ],
+      "callout": "Storage split: EBS delivers POSIX block I/O & snapshots for PostgreSQL; S3 delivers multi-AZ versioned files off App EC2.",
+      "notes": "OWNER: Mohamed Abdelhady (@Slim-Hady) | SECTION 3 (Slides 6–8) | TARGET TIME: 0:50 (Cumulative 6:40 -> 7:30)\n\nTALKING POINTS:\n- Explain why ADR-002 splits EBS and S3: PostgreSQL needs AZ-local POSIX block I/O, while posters, rulebooks, synthetic CVs, and CSV exports benefit from S3's native versioning, multi-AZ durability, and direct browser transfers.\n- Report T4's 7/7 passing live checks (M3_T4_STORAGE_PROTECTION.md): all four Block Public Access flags true, SSE-S3 AES256 with BucketKeyEnabled, v1 (630 B) -> v2 (642 B) upload preserved two distinct version IDs on the same deterministic key (tracked in PostgreSQL), a 15-minute (900 s) presigned GET returned 200 then 403 after expiry, and a direct unsigned URL returned 403 AccessDenied.\n- Note application-layer RBAC enforcement: student1 upload -> 403, organizer2 cross-family upload -> 403, archived download -> 404.\n\nEXACT NUMBERS TO QUOTE:\n- 7/7 T4 checks PASS, 4/4 Block Public Access flags true, 2 versions (642 B latest, 630 B prior), 15-min (900 s) presigned TTL -> 200 valid / 403 expired, unsigned URL -> 403 [measured] (M3_T4_STORAGE_PROTECTION.md)\n\nHANDOFF CUE:\n\"Next, Omar will show how our VPC, security groups, and IAM boundaries enforce least privilege in T6.\""
+    },
+    {
+      "layout": "table",
+      "badge": "Section 4 · AWS Security | Omar Mokhtar (@Omaral-Mukhtar)",
+      "title": "Network Boundary Matrix (T6, R2)",
+      "subtitle": "Live read-only proof of 2 allowed paths and 3 blocked paths across sg-app & sg-db",
+      "table": {
+        "headers": ["Path", "Source -> Target", "Security Control", "Expected", "Measured Result (T6)"],
+        "rows": [
+          ["**Allowed A1**", "Browser -> `sg-app:443`", "Public HTTPS + Caddy TLS", "`HTTP 200`", "`HTTP/2 200` (`via: 1.1 Caddy`, HSTS/CSP)"],
+          ["**Allowed A2**", "App EC2 -> `sg-db:5432`", "SG-to-SG (`unicircle-sg-app`)", "TCP open", "TCP `open` + loopback `/health/ready` `200`"],
+          ["**Blocked B1**", "External -> `:5432` (App & DB)", "Private subnet + SG deny", "Drop / null", "Timeout (`exit 124`); DB `PublicIpAddress: null`"],
+          ["**Blocked B2**", "Non-`/32` (hairpin) -> `:22`", "`sg-app` `<OPERATOR_IP>/32`", "Drop SYN", "Hairpin timeout (`exit 124`); `/32` `open`"],
+          ["**Blocked B3**", "External -> `sg-app:8080`", "`127.0.0.1:8080` + SG deny", "Drop SYN", "Timeout (`exit 124`); API unexposed publicly"]
+        ]
+      },
+      "callout": "Security Group audit confirmed zero 0.0.0.0/0 SSH rules, zero public DB ports, and strict SG-to-SG ingress on unicircle-sg-db (13/13 T6 checks PASS).",
+      "notes": "OWNER: Omar Mokhtar (@Omaral-Mukhtar) | SECTION 4 (Slides 9–10) | TARGET TIME: 1:00 (Cumulative 7:30 -> 8:30)\n\nTALKING POINTS:\n- Walk through our T6 network boundary proof, which exceeded the rubric minimum (1 allowed + 2 blocked) by testing 2 allowed paths and 3 blocked paths live.\n- Allowed paths: external HTTPS on 443 to Caddy (HTTP/2 200 with HSTS/CSP) and internal App-to-DB TCP 5432 via SG-to-SG reference (open + loopback readiness 200).\n- Blocked paths: external probes to port 5432 timed out and DB PublicIpAddress is null; hairpin SSH from outside <OPERATOR_IP>/32 timed out while the authorized /32 workstation opened immediately; and external port 8080 timed out because Kestrel binds only to 127.0.0.1.\n\nEXACT NUMBERS TO QUOTE:\n- 2 allowed paths, 3 blocked paths (B1a/B1b/B1c, B2 hairpin, B3 :8080), all blocked TCP probes timed out with exit 124; 13/13 T6 checks PASS [measured] (M3_T6_SECURITY_BOUNDARY_IAM.md)\n\nHANDOFF CUE:\n\"Beyond network boundaries, let's look at IAM least privilege, IMDSv2, and zero-secrets repository hygiene.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 4 · AWS Security | Omar Mokhtar (@Omaral-Mukhtar)",
+      "title": "IAM, IMDSv2 & Repo Hygiene (T6, R3)",
+      "subtitle": "Temporary LabRole creds, verified deny probe, 0 leaked secrets & synthetic data",
+      "left_bullets": [
+        "**IAM & Metadata Controls**",
+        { "level": 1, "text": "**Instance Profile:** `LabInstanceProfile` (`LabRole`) on both hosts" },
+        { "level": 1, "text": "**Allowed:** `s3api head-bucket` & `s3 ls` -> **exit 0**" },
+        { "level": 1, "text": "**Denied:** `iam create-user` -> **AccessDenied (exit 254)**" },
+        { "level": 1, "text": "**IMDSv2 Enforced:** No token **401**; with token **200**" }
+      ],
+      "right_bullets": [
+        "**Secrets & Privacy Hygiene**",
+        { "level": 1, "text": "**Zero Secrets in Git:** `gitleaks` reports **0 leaks**" },
+        { "level": 1, "text": "**Untracked Configs:** `.env`, `state.env`, `*.pem` gitignored (`600`/`400`)" },
+        { "level": 1, "text": "**Redaction Audits:** All IPs, accounts, domains & tokens masked" },
+        { "level": 1, "text": "**Synthetic Data Only:** `*@example.test` accounts, zero real PII" }
+      ],
+      "callout": "Shared Responsibility: AWS secures hardware & hypervisor; UniCircle enforces VPC/SGs, IMDSv2, non-root containers, CSP/CSRF & secret scanning.",
+      "notes": "OWNER: Omar Mokhtar (@Omaral-Mukhtar) | SECTION 4 (Slides 9–10) | TARGET TIME: 1:00 (Cumulative 8:30 -> 9:30)\n\nTALKING POINTS:\n- Explain how R3 works under AWS Academy Learner Lab: instead of embedding access keys, both EC2 hosts assume LabRole through LabInstanceProfile using short-lived rotated STS credentials.\n- Quote our live T6 IAM pair (M3_T6_SECURITY_BOUNDARY_IAM.md): S3 bucket operations (head-bucket and s3 ls) succeed (exit 0), while a deliberate iam:CreateUser probe (unicircle-t6-probe) fails with AccessDenied (exit 254), and IMDSv2 blocks unauthenticated metadata requests with HTTP 401.\n- Highlight our repo security discipline (Issue #67): gitleaks CI + local scans report 0 leaks across full history, all runtime configs (.env, infra/config.env, infra/state.env, *.pem, cloudflare.env) stay outside Git with 600/400 permissions, redaction_audit.py verifies docs/evidence, and zero real student PII exists anywhere.\n\nEXACT NUMBERS TO QUOTE:\n- s3api head-bucket / s3 ls -> exit 0; iam:CreateUser -> AccessDenied (exit 254); IMDSv2 401 without token / 200 with token [measured] (M3_T6_SECURITY_BOUNDARY_IAM.md)\n- gitleaks: 0 secret leaks across 144 commits [measured]\n\nHANDOFF CUE:\n\"Next, Mohamed Hany will present our AWS CLI automation, failure recovery drill, and cost controls.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 5 · Automation & Operations | Mohamed Hany (@muhammedhanii)",
+      "title": "AWS CLI Automation & Teardown (T7)",
+      "subtitle": "ShellCheck-clean scripts across EC2/EBS/S3 and proven 19m12s fresh redeploy",
+      "left_bullets": [
+        "**Reusable AWS CLI v2 Suite**",
+        { "level": 1, "text": "**Idempotent Provisioning:** VPC, EC2, EBS/S3 & DNS scripts" },
+        { "level": 1, "text": "**Session Lifecycle:** `manage_instances.sh` boots DB -> App, updates `/32` SSH & DNS" },
+        { "level": 1, "text": "**T7 Demo:** **7 live CLI ops** across **EC2, EBS & S3**" },
+        { "level": 1, "text": "**Safety:** `set -euo pipefail`, `--dry-run`, ShellCheck `0` warnings" }
+      ],
+      "right_bullets": [
+        "**Fresh Redeploy & Teardown**",
+        { "level": 1, "text": "**Fresh-Clone Redeploy:** Empty account -> HTTPS `200` in **19m12s**" },
+        { "level": 1, "text": "**Reverse Teardown:** Deletes DNS, EC2, all S3 versions, EBS, SGs & VPC" },
+        { "level": 1, "text": "**Zero-Orphan Audit:** **0** CSE363 resources left across 10 classes" },
+        { "level": 1, "text": "**CLI vs. Console:** Eliminates drift; requires explicit ID chaining" }
+      ],
+      "callout": "Optional Terraform mirror (infra/terraform/) also verified live (plan, apply, 0 drift, destroy) with strict ManagedBy ownership guard.",
+      "notes": "OWNER: Mohamed Hany (@muhammedhanii) | SECTION 5 (Slides 11–12) | TARGET TIME: 1:00 (Cumulative 9:30 -> 10:30)\n\nTALKING POINTS:\n- Walk through our parameterized AWS CLI v2 suite under infra/ (ADR-003): provision_vpc.sh, provision_ec2.sh, provision_storage.sh, update_dns.sh, and manage_instances.sh—every resource tagged Project=CSE363, state kept out of Git in infra/state.env, and every script passing ShellCheck with 0 warnings.\n- Highlight T7 (M3_T7_AWS_CLI_AUTOMATION.md): infra/ops/t7_cli_demo.sh --health ran 7 real CLI v2 (aws-cli/2.43.2) operations across EC2, EBS, and S3 (exceeding >=3 ops / >=2 services), and negative tests proved missing credentials and invalid flags exit 1 with zero mutations.\n- Emphasize reproducibility and hygiene: a fresh-clone redeploy from README.md alone reached public HTTPS 200 in 19 min 12 s (1,152 s, M3_FRESH_CLONE_REDEPLOY.md), and our executed teardown (update_dns.sh --delete + teardown.sh + verify_no_orphans.sh, COST_ESTIMATE.md §6.5) left zero CSE363 resources across 10 audited categories.\n- Note the CLI limitation caught live: ec2 describe-instance-status rejected tag:Project filters and required explicit --instance-ids.\n\nEXACT NUMBERS TO QUOTE:\n- aws-cli/2.43.2, 7 operations across 3 services (EC2, EBS, S3), ShellCheck exit 0 [measured] (M3_T7_AWS_CLI_AUTOMATION.md)\n- 19m12s (1,152 s) fresh-clone redeploy [measured] (M3_FRESH_CLONE_REDEPLOY.md)\n- 0 CSE363 resources remaining across 10 audited categories post-teardown [measured] (COST_ESTIMATE.md §6.5)\n\nHANDOFF CUE:\n\"Next, let's see how the stack behaves under a real failure drill and how we keep project costs at half the budget.\""
+    },
+    {
+      "layout": "kpi",
+      "badge": "Section 5 · Automation & Operations | Mohamed Hany (@muhammedhanii)",
+      "title": "Failure Recovery (T8) & Cost Control",
+      "subtitle": "Stopped DB detected in 4 s, recovered in 29 s, and project spend kept to $5.37 est.",
+      "kpis": [
+        { "value": "4 s", "label": "Time to Detect", "detail": "HTTPS /api & /health/ready -> 503 [measured]" },
+        { "value": "11 s", "label": "Time to Diagnose", "detail": "Npgsql 57P01 + EC2 ok/ok [measured]" },
+        { "value": "29 s", "label": "Total Recovery (T8)", "detail": "Under 300 s NFR-08 target [measured]" },
+        { "value": "$5.37", "label": "Project Spend [est.]", "detail": "53.7% of $10 budget ($28.58 24x7)" }
+      ],
+      "table": {
+        "headers": ["Operational Pillar", "Measured / Estimated Evidence", "Credit & Reliability Control"],
+        "rows": [
+          ["**Fault Drill (T8)**", "`docker stop unicircle-db-1` -> `up -d --wait db` restored `200` in **29 s**", "EC2 status checks stayed `ok/ok`, isolating fault to container tier"],
+          ["**Observability (R8)**", "Free CloudWatch `CPUUtilization` + `docker stats` (`97 MiB`) + container logs", "Avoids paid CloudWatch Logs ingestion (`$0.50/GB`)"],
+          ["**Cost Drivers**", "Root EBS `$1.92`, App `$1.25`, Data EBS `$1.20`, DB `$0.62`, IPv4 `$0.30`, S3 `$0.08`", "`manage_instances.sh stop` between sessions; 0 NAT (`$32.85/mo`), 0 EIP (`$3.65/mo`)"]
+        ]
+      },
+      "notes": "OWNER: Mohamed Hany (@muhammedhanii) | SECTION 5 (Slides 11–12) | TARGET TIME: 1:00 (Cumulative 10:30 -> 11:30)\n\nTALKING POINTS:\n- Walk through T8 (M3_T8_FAILURE_RECOVERY.md): we stopped unicircle-db-1 on the private DB host. Within 4 s, HTTPS /api/activities and loopback /health/ready returned 503; by 11 s, API logs (Npgsql SqlState 57P01), docker ps -a, and EC2 ok/ok status checks isolated the fault to the DB container; and docker compose up -d --wait db restored full 200 readiness in 29 s—10x faster than the 300 s NFR-08 target.\n- Explain R8 cost discipline (COST_ESTIMATE.md §6.2–§6.3): using 15 four-hour Learner Lab sessions plus 1.5 months of storage retention, total spend is estimated at $5.37 (53.7% of our $10 budget), vs. $28.58/month if left running 24x7.\n- Point out the top cost driver is actually EBS storage ($1.92 root + $1.20 data = $3.12), which persists even while stopped ($2.08/month for 26 GiB)—making final teardown after the demo essential.\n\nEXACT NUMBERS TO QUOTE:\n- T8: 4 s detect, 11 s diagnose, 17 s recovery action, 29 s total recovery vs. < 300 s NFR-08 [measured] (M3_T8_FAILURE_RECOVERY.md)\n- Cost: $5.37 project scenario (53.7% of $10 budget), $1.92 root EBS largest line, $28.58/month 24x7, $2.08/month stopped EBS accrual [estimated] (COST_ESTIMATE.md §6.2–§6.3)\n\nHANDOFF CUE:\n\"Finally, Sondous will synthesize our T1–T8 validation matrix, ADR research trade-offs, and honest limitations.\""
+    },
+    {
+      "layout": "table",
+      "badge": "Section 6 · Validation & Limitations | Sondous Adel (@Sondous-Adel)",
+      "title": "Verification Matrix: T1–T8 All Passed",
+      "subtitle": "Live AWS Learner Lab (2026-12-17) · 7/7 CSE363 §8 fields & redacted evidence",
+      "table": {
+        "headers": ["Test", "Req.", "Measured Live Proof (2026-12-17)", "Result"],
+        "rows": [
+          ["**T1**", "`R1`", "HTTPS Let's Encrypt (`CN=YE2`), Playwright student + 6-step organizer workflows", "**PASS**"],
+          ["**T2**", "`R6`", "3/3 containers `healthy` across hosts; API image `1.33 GB -> 189 MB`, `uid 1654`", "**PASS**"],
+          ["**T3**", "`R4, R6`", "Recreate `56 s` + EC2 stop/start (`38 s` / `319 s`), `0` manual steps, SHA-256 match", "**PASS**"],
+          ["**T4**", "`R5`", "7/7: 2 S3 versions, 15-min presigned GET `200` / expired `403`, unsigned `403`", "**PASS**"],
+          ["**T5**", "`R4`", "Snapshot `65 s`, restore `4 s`, verify `4 s` (`1,303` files, `PG_VERSION=16`), cleanup `13 s`", "**PASS**"],
+          ["**T6**", "`R2, R3`", "13/13: 2 allowed + 3 blocked paths, `iam:CreateUser` `AccessDenied`, IMDSv2 `401`/`200`", "**PASS**"],
+          ["**T7**", "`R7`", "`t7_cli_demo.sh --health` (7 ops across EC2/EBS/S3) + `0`-orphan teardown", "**PASS**"],
+          ["**T8**", "`R8`", "Stopped DB detected `4 s`, diagnosed `11 s`, recovered `29 s` (`< 300 s` NFR-08)", "**PASS**"]
+        ]
+      },
+      "notes": "OWNER: Sondous Adel (@Sondous-Adel) | SECTION 6 (Slides 13–15) | TARGET TIME: 0:40 (Cumulative 11:30 -> 12:10)\n\nTALKING POINTS:\n- Present the consolidated T1–T8 verification matrix: all eight mandatory tests passed live on 17 December 2026 with timestamped, redacted transcripts and screenshots archived under docs/07-verification/.\n- Note that every single test record includes all seven CSE363 §8 fields and traces back to our SRS functional and non-functional requirements.\n- Emphasize that T1–T8 were followed by a full teardown to zero resources and a 19 min 12 s fresh-clone redeploy from README.md.\n\nEXACT NUMBERS TO QUOTE:\n- 8/8 Core tests (T1–T8) PASS on 2026-12-17 [measured] (TEST_RECORD_TEMPLATE.md & SUBMISSION_CHECKLIST.md)\n- 7/7 required §8 fields present in every record [measured]\n\nHANDOFF CUE:\n\"Next, let's look at the key architectural trade-offs, the real bug our browser test caught, and our honest limitations.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 6 · Validation & Limitations | Sondous Adel (@Sondous-Adel)",
+      "title": "ADR Trade-Offs, Defect D1 & Limits",
+      "subtitle": "Evidence-backed decisions alongside transparent Learner Lab constraints",
+      "left_bullets": [
+        "**Key Research Trade-Offs**",
+        { "level": 1, "text": "**EC2 vs. Fargate:** Avoids IAM blocks & `$32.85/mo` NAT; allows `T5` EBS drill" },
+        { "level": 1, "text": "**EBS + S3 Split:** Block speed for DB; native versioning for files" },
+        { "level": 1, "text": "**DNS-Only vs. EIP:** Stable name (`66 s` sync), `$0` idle EIP, clean TLS" },
+        { "level": 1, "text": "**Defect D1 Fixed:** Invalid CSP wildcard broke browser uploads -> listed regional S3 hosts" }
+      ],
+      "right_bullets": [
+        "**Honest Limitations & Constraints**",
+        { "level": 1, "text": "**Single-AZ Topology:** Each EC2 host is a single point of failure" },
+        { "level": 1, "text": "**Zero-NAT Staging:** Private DB images staged via bastion SSH" },
+        { "level": 1, "text": "**Manual Ops Gaps:** No CloudWatch alarms or scheduled EBS snapshots" },
+        { "level": 1, "text": "**Deferred / Unmeasured:** No p95 load test yet; M4 MCP bonus deferred" }
+      ],
+      "callout": "Key lesson: real browser testing caught CSP defect D1 after every curl/API test passed — UI checks are now mandatory.",
+      "notes": "OWNER: Sondous Adel (@Sondous-Adel) | SECTION 6 (Slides 13–15) | TARGET TIME: 0:45 (Cumulative 12:10 -> 12:55)\n\nTALKING POINTS:\n- Summarize the three biggest ADR trade-offs in docs/04-adr/: EC2 over Fargate/App Runner (ADR-001), EBS+S3 split (ADR-002), and Cloudflare DNS-only over an Elastic IP (ADR-006).\n- Highlight Defect D1 honestly (M3_ORGANIZER_BROWSER_WORKFLOW.md): an invalid middle wildcard (https://*.s3.*.amazonaws.com) in Caddy's CSP header passed all API/curl tests but broke poster uploads in Chromium during our fresh-clone test; listing the two regional S3 endpoints (us-east-1, us-west-2) fixed it in PR #104.\n- Be completely transparent about limitations (FINAL_REPORT.md §5): single-AZ hosts with no autoscaling, manual bastion staging for the private DB image, basic monitoring without alarms, no scheduled snapshots (T5 is manual), no load test yet for SRS API p95 < 500 ms, planned EC2 start + DNS sync = 319 s (vs. 300 s recovery target, though T8 container recovery was 29 s), and M4 MCP deferred to ADR-005/ADR-007.\n\nEXACT NUMBERS TO QUOTE:\n- D1 fixed in PR #104 [measured] (M3_ORGANIZER_BROWSER_WORKFLOW.md)\n- Planned EC2 start + DNS sync = 319 s (239 s boot + 66 s DNS) vs. T8 failure recovery = 29 s (< 300 s NFR-08) [measured] (FINAL_REPORT.md §5)\n\nHANDOFF CUE:\n\"Let me wrap up with our closing summary and open the floor for questions.\""
+    },
+    {
+      "layout": "two_column",
+      "badge": "Section 6 · Validation & Limitations | Sondous Adel (@Sondous-Adel)",
+      "title": "Summary, Next Steps & Q&A Routing",
+      "subtitle": "Reproducible, verified, cost-disciplined AWS deployment — ready for Q&A",
+      "left_bullets": [
+        "**Delivered Outcomes**",
+        { "level": 1, "text": "**Reproducible:** Fresh clone -> public HTTPS in **19m12s**" },
+        { "level": 1, "text": "**Verified:** **8 / 8** Core tests PASS, **0** leaks, **0** orphans" },
+        { "level": 1, "text": "**Hardened:** Private DB, `LabRole`, IMDSv2, non-root `189 MB` API" },
+        { "level": 1, "text": "**Budget-Safe:** **$5.37** est. spend (`53.7%` of `$10` budget)" },
+        "**Post-M3 Next Steps**",
+        { "level": 1, "text": "CloudWatch alarms, scheduled snapshots, p95 load test & M4 MCP" }
+      ],
+      "right_bullets": [
+        "**Panel Q&A Lead Routing**",
+        { "level": 1, "text": "**Architecture / ADRs:** Ahmed Saleh (`@AbooSalh`)" },
+        { "level": 1, "text": "**Live App / Demo:** Yomna Elmenawy (`@yomnaElmenawy`)" },
+        { "level": 1, "text": "**Docker / EBS / S3:** Mohamed Abdelhady (`@Slim-Hady`)" },
+        { "level": 1, "text": "**VPC / EC2 / IAM & T6:** Omar Mokhtar (`@Omaral-Mukhtar`)" },
+        { "level": 1, "text": "**CLI / Ops / Cost:** Mohamed Hany (`@muhammedhanii`)" },
+        { "level": 1, "text": "**SRS / Testing / QA:** Sondous Adel (`@Sondous-Adel`)" }
+      ],
+      "callout": "Thank you! Repository: github.com/AIU-SoftWave/UniCircle — we welcome questions for each lead owner.",
+      "notes": "OWNER: Sondous Adel (@Sondous-Adel) | SECTION 6 (Slides 13–15) | TARGET TIME: 0:35 (Cumulative 12:55 -> 13:30)\n\nTALKING POINTS:\n- Deliver a crisp closing summary: 19 min 12 s fresh-clone redeploy, 8/8 passing tests, zero secrets, zero orphans, and $5.37 estimated spend.\n- Outline the realistic post-M3 roadmap: CloudWatch alarms, scheduled EBS snapshots, p95 load testing, finalizing ADR-001, and implementing the deferred M4 Remote MCP + AI Agent extension (ADR-005 / ADR-007).\n- Invite questions from the panel and note that each lead owner answers questions for the exact section they presented.\n\nEXACT NUMBERS TO QUOTE:\n- 19m12s redeploy, 8/8 T1–T8 PASS, 0 secrets, 0 orphans [measured]; $5.37 est. / $10 budget [estimated]\n\nHANDOFF CUE:\n\"Thank you—we are ready for your questions. (Slide 16 is our redacted demo fallback appendix if needed.)\""
+    },
+    {
+      "layout": "diagram",
+      "badge": "Appendix · Demo Fallback | Yomna Elmenawy (@yomnaElmenawy)",
+      "title": "Demo Fallback: Redacted Live Output",
+      "subtitle": "Use if Learner Lab IP rotation or venue connectivity stalls live demo (> 10 s)",
+      "table": {
+        "headers": ["Endpoint / Step", "Live-Verified Result (measured)"],
+        "rows": [
+          ["`GET /health` (HTTPS)", "`HTTP/2 200 {\"status\":\"ok\"}` (`Let's Encrypt YE2`)"],
+          ["`GET /health` (`:80`) & `/ready`", "`HTTP 308 -> https://` · `/health/ready` `404`"],
+          ["SSH tunnel `/health/ready`", "`HTTP 200 {\"status\":\"ready\",\"database\":\"ok\"}`"],
+          ["`POST /api/auth/login` (`student1`)", "`HTTP 200` + cookie + `X-CSRF-TOKEN`"],
+          ["`POST .../registrations`", "`HTTP 201` (`registered`, `1 / 40 seats`)"],
+          ["Organizer poster + CSV roster", "S3 POST `204` + confirm `200` + CSV GET `200`"]
+        ]
+      },
+      "image": {
+        "path": "docs/09-presentation/backup-t1-registered.png",
+        "caption": "Verified T1 Playwright screenshot: student registration confirmed (zero domain/IP/PII)"
+      },
+      "callout": "Captured live 2026-12-17 (T1 & organizer browser runs). Organizer CSV backup: backup-roster-exported.png.",
+      "notes": "OWNER: Yomna Elmenawy (@yomnaElmenawy) | APPENDIX SLIDE 16 (Fallback Only) | TARGET TIME: 0:00 unless triggered\n\nTRIGGER CONDITION:\n- Jump here immediately (16 + Enter in Presenter View) if any live demo step stalls > 10 seconds due to Learner Lab session stop, ephemeral IP rotation, or venue Wi-Fi/DNS issues.\n\nTALKING POINTS:\n- Explain calmly: \"Our live session hit a connectivity or IP-rotation delay, so I am walking through our redacted live-verified capture from 17 December 2026.\"\n- Read through the six verified steps in the table: public HTTPS /health 200 with Let's Encrypt cert, HTTP 308 redirect, loopback SSH tunnel (http://127.0.0.1:18080/health/ready) 200 (database: ok), student1 login + registration (201, 1/40 seats shown in the Playwright screenshot on the right), and organizer poster upload + versioned CSV roster download.\n- If asked for the organizer roster screenshot, open docs/09-presentation/backup-roster-exported.png from the second window.\n\nEXACT NUMBERS TO QUOTE:\n- T1 Playwright run: 5 screenshots (1280x800, 56–94 KB each), 1 / 40 seats taken, 0 domain/IP leaks [measured] (M3_T1_REACHABILITY.md)\n- Organizer browser workflow: 6/6 steps PASS, roster CSV HTTP 200 [measured] (M3_ORGANIZER_BROWSER_WORKFLOW.md)\n\nHANDOFF CUE:\n\"That confirms the verified end-to-end workflow—now Mohamed Abdelhady will continue with Docker and storage on Slide 6.\""
+    }
+  ]
+}

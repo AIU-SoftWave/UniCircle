@@ -258,6 +258,62 @@ def add_aspect_safe_image(
         run.font.color.rgb = COLOR_SLATE
 
 
+def add_owner_badge(
+    slide: Any,
+    badge_text: str,
+    top: float = 0.22,
+    height: float = 0.62,
+    width: float = 3.75,
+) -> None:
+    """Render a crisp top-right Section / Speaker badge pill."""
+    left = 13.333 - 0.55 - width
+    pill = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height)
+    )
+    pill.fill.solid()
+    pill.fill.fore_color.rgb = RGBColor(0x21, 0x3D, 0x69)
+    pill.line.color.rgb = COLOR_LIGHT_BLUE
+    pill.line.width = Pt(1.0)
+
+    tf = pill.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.margin_left = Inches(0.12)
+    tf.margin_right = Inches(0.12)
+    tf.margin_top = Inches(0.04)
+    tf.margin_bottom = Inches(0.04)
+
+    lines = [part.strip() for part in badge_text.split("|") if part.strip()]
+    if len(lines) >= 2:
+        p1 = tf.paragraphs[0]
+        p1.alignment = PP_ALIGN.RIGHT
+        r1 = p1.add_run()
+        r1.text = lines[0].upper()
+        r1.font.name = FONT_SANS
+        r1.font.size = Pt(9.5)
+        r1.font.bold = True
+        r1.font.color.rgb = COLOR_LIGHT_BLUE
+
+        p2 = tf.add_paragraph()
+        p2.alignment = PP_ALIGN.RIGHT
+        p2.space_before = Pt(1)
+        r2 = p2.add_run()
+        r2.text = lines[1]
+        r2.font.name = FONT_SANS
+        r2.font.size = Pt(12)
+        r2.font.bold = True
+        r2.font.color.rgb = COLOR_WHITE
+    else:
+        p1 = tf.paragraphs[0]
+        p1.alignment = PP_ALIGN.RIGHT
+        r1 = p1.add_run()
+        r1.text = badge_text.strip()
+        r1.font.name = FONT_SANS
+        r1.font.size = Pt(11.5)
+        r1.font.bold = True
+        r1.font.color.rgb = COLOR_WHITE
+
+
 def add_chrome(
     slide: Any,
     title: str,
@@ -265,6 +321,7 @@ def add_chrome(
     slide_idx: int,
     total_slides: int,
     subtitle: str = "",
+    badge: str = "",
 ) -> float:
     """Draw the AIU Navy top banner, Crimson accent line, and footer with slide number.
 
@@ -287,8 +344,9 @@ def add_chrome(
     accent.fill.fore_color.rgb = COLOR_CRIMSON
     accent.line.fill.background()
 
+    title_w = 8.15 if badge else 12.1
     title_box = slide.shapes.add_textbox(
-        Inches(0.6), Inches(0.14), Inches(12.1), Inches(banner_h - 0.18)
+        Inches(0.6), Inches(0.14), Inches(title_w), Inches(banner_h - 0.18)
     )
     tf = title_box.text_frame
     tf.word_wrap = True
@@ -297,7 +355,7 @@ def add_chrome(
     run = p.add_run()
     run.text = title
     run.font.name = FONT_SANS
-    run.font.size = Pt(26)
+    run.font.size = Pt(22.5 if badge else 26)
     run.font.bold = True
     run.font.color.rgb = COLOR_WHITE
 
@@ -307,8 +365,13 @@ def add_chrome(
         run2 = p2.add_run()
         run2.text = subtitle
         run2.font.name = FONT_SANS
-        run2.font.size = Pt(14)
+        run2.font.size = Pt(12.5 if badge else 14)
         run2.font.color.rgb = COLOR_LIGHT_BLUE
+
+    if badge:
+        badge_h = 0.64 if subtitle else 0.58
+        badge_top = (banner_h - badge_h) / 2.0
+        add_owner_badge(slide, badge, top=badge_top, height=badge_h, width=3.85)
 
     # Footer separator line
     footer_line = slide.shapes.add_shape(
@@ -413,7 +476,7 @@ def add_styled_table(
     for c in range(col_count):
         table.columns[c].width = Inches(col_w)
 
-    font_size = 13 if col_count <= 4 else 11
+    font_size = 11 if (col_count > 4 or len(rows) >= 7) else 13
     row_offset = 0
 
     if headers:
@@ -595,7 +658,10 @@ def render_title_slide(slide: Any, spec: dict[str, Any], default_course: str) ->
 
     # Course eyebrow label
     course_text = str(spec.get("course") or default_course)
-    eyebrow = slide.shapes.add_textbox(Inches(0.9), Inches(1.05), Inches(11.5), Inches(0.45))
+    badge = str(spec.get("badge") or "").strip()
+    eyebrow = slide.shapes.add_textbox(
+        Inches(0.9), Inches(1.05), Inches(7.8 if badge else 11.5), Inches(0.45)
+    )
     etf = eyebrow.text_frame
     ep = etf.paragraphs[0]
     erun = ep.add_run()
@@ -604,6 +670,9 @@ def render_title_slide(slide: Any, spec: dict[str, Any], default_course: str) ->
     erun.font.size = Pt(14)
     erun.font.bold = True
     erun.font.color.rgb = COLOR_LIGHT_BLUE
+
+    if badge:
+        add_owner_badge(slide, badge, top=0.88, height=0.68, width=3.95)
 
     # Title
     title_box = slide.shapes.add_textbox(Inches(0.9), Inches(1.7), Inches(11.5), Inches(1.8))
@@ -722,7 +791,10 @@ def render_content_slide(
 ) -> None:
     title = str(spec.get("title") or f"Slide {slide_idx}")
     subtitle = str(spec.get("subtitle") or "")
-    y = add_chrome(slide, title, footer_text, slide_idx, total_slides, subtitle=subtitle)
+    badge = str(spec.get("badge") or "").strip()
+    y = add_chrome(
+        slide, title, footer_text, slide_idx, total_slides, subtitle=subtitle, badge=badge
+    )
 
     layout = str(spec.get("layout", "content")).lower()
     bullets: list[tuple[int, str]] = spec.get("bullets", [])
@@ -768,8 +840,13 @@ def render_content_slide(
     elif image_data and (bullets or table_data or code):
         # Balanced side-by-side split: left content, right aspect-ratio-safe PNG diagram
         col_gap = 0.35
-        left_w = 5.6
-        right_w = body_w - left_w - col_gap
+        img_ratio = float(spec.get("image_width_ratio") or 0.0)
+        if 0.35 <= img_ratio <= 0.72:
+            right_w = (body_w - col_gap) * img_ratio
+            left_w = body_w - col_gap - right_w
+        else:
+            left_w = 5.6
+            right_w = body_w - left_w - col_gap
         cur_y = y
         if table_data:
             th = add_styled_table(
