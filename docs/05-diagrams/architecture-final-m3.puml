@@ -1,0 +1,138 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontName Segoe UI
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 11
+skinparam nodesep 28
+skinparam ranksep 32
+skinparam roundcorner 8
+skinparam padding 6
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam node {
+  BackgroundColor #FFF7EE
+  BorderColor #ED7100
+  FontColor #0F172A
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #2563EB
+  FontColor #0F172A
+}
+skinparam database {
+  BackgroundColor #F2F4FC
+  BorderColor #3B48CC
+  FontColor #0F172A
+}
+skinparam storage {
+  BackgroundColor #F1F8EE
+  BorderColor #3F8624
+  FontColor #0F172A
+}
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor #1E3A8A
+  FontColor #0F172A
+}
+skinparam cloud {
+  BackgroundColor #FFF7ED
+  BorderColor #EA580C
+  FontColor #0F172A
+}
+
+title UniCircle — Final AWS Architecture (Planned M3 Deployment)\nDRAFT – to be checked against live deployment (#55)
+
+together {
+  actor "End User\n(Student / Organizer\nWeb Browser)" as endUser
+  cloud "Cloudflare DNS\nDNS-Only A Record (Gray Cloud)\n<APP_DOMAIN> -> <EC2_APP_PUBLIC_IP>\n(ADR-006, pending)" as cfDns
+  actor "Cloud Operator\n(AWS CLI v2 / SSH\n<OPERATOR_IP>/32)" as operator
+}
+
+rectangle "AWS Cloud — Region: us-east-1 (Single AZ: us-east-1a | AWS Academy Learner Lab)" as awsCloud #F8FAFC;line:232F3E {
+
+  rectangle "Custom VPC: unicircle-vpc (10.0.0.0/16 — R2: No NAT Gateway, No Elastic IPs)" as vpc #F8F5FF;line:8C4FFF {
+
+    component "Internet Gateway\n(unicircle-igw)" as igw #F6F2FF;line:8C4FFF
+
+    rectangle "Public Subnet: unicircle-public-subnet (10.0.1.0/24)\nrtb-public: 10.0.0.0/16 -> local | 0.0.0.0/0 -> unicircle-igw" as pubSubnet #F2F8F0;line:248814 {
+
+      rectangle "Security Group: sg-app (GroupName: unicircle-sg-app)\nIn: 443/tcp, 80/tcp (0.0.0.0/0) | 22/tcp (<OPERATOR_IP>/32)\nOut: 5432, 22 -> sg-db | 443 -> 0.0.0.0/0 | DNS 53 (10.0.0.2/32) | NTP 123\n(Zero DB port ingress)" as sgApp #FEFCE8;line:CA8A04 {
+
+        node "EC2 #1: unicircle-app-ec2 (Public App Host — R1, ADR-001)\nAmazon Linux 2023 | t3.small (CpuCredits=standard) | Root 8 GiB gp3\nEphemeral Public IPv4 (<EC2_APP_PUBLIC_IP>) | Private 10.0.1.x\nIAM: LabInstanceProfile (LabRole, IMDSv2 hop=2, zero static keys)" as ec2App {
+
+          rectangle "Docker Compose (compose.yaml + infra/compose.app-ec2.yaml)\nNetwork: app_net" as appNet #EFF6FF;line:2563EB {
+            component "Reverse Proxy & SPA (proxy)\nCaddy 2 (unicircle-proxy:0.1)\nPorts 80, 443/tcp+udp | TLS (<APP_DOMAIN>)\nServes React+Vite SPA (/srv)\nBlocks /health/ready (404)" as caddy #F6F2FF;line:8C4FFF
+            component "Application API (api)\nASP.NET Core .NET 10 (unicircle-api:0.1)\nHost loopback 127.0.0.1:8080\n/api/* & /health | api_keys volume" as api #FFF7EE;line:ED7100
+          }
+        }
+      }
+    }
+
+    rectangle "Private Subnet: unicircle-private-subnet (10.0.2.0/24)\nrtb-private: 10.0.0.0/16 -> local | pl-63a5400a (S3) -> vpce-s3\n(NO IGW route, NO NAT Gateway)" as privSubnet #F0F7FC;line:0073BB {
+
+      rectangle "Security Group: sg-db (GroupName: unicircle-sg-db)\nIn ONLY from sg-app: 5432/tcp + 22/tcp (Bastion SSH)\nOut: 443 -> pl-63a5400a (vpce-s3) | DNS 53 (10.0.0.2/32) | ZERO 0.0.0.0/0" as sgDb #FEF2F2;line:B91C1C {
+
+        node "EC2 #2: unicircle-db-ec2 (Private DB Host — R2, ADR-001)\nAmazon Linux 2023 | t3.micro (CpuCredits=standard) | Root 8 GiB gp3\nNO Public IPv4 | Private IPv4 Only (<EC2_DB_PRIVATE_IP>, 10.0.2.x)\nIAM: LabInstanceProfile (LabRole, IMDSv2 hop=2, zero static keys)" as ec2Db #F1F5F9;line:334155 {
+
+          rectangle "Docker Compose (compose.yaml + infra/compose.db-ec2.yaml + infra/compose.ebs.yaml)" as dbNet #F2F4FC;line:3B48CC {
+            database "PostgreSQL 16 (db)\npostgres:16-alpine\nBound ONLY to <EC2_DB_PRIVATE_IP>:5432\n(Never 0.0.0.0)" as db
+          }
+        }
+      }
+
+      storage "EBS Data Volume (unicircle-db-data — R4, ADR-002)\n10 GiB gp3 | Encrypted | us-east-1a (/dev/sdf)\nMounted at /mnt/db-data (/mnt/db-data/postgres)" as ebs
+      component "S3 Gateway VPC Endpoint\n(vpce-s3 | $0/hr)\nAttached to rtb-private\ncom.amazonaws.us-east-1.s3" as vpceS3 #FFFBEB;line:B45309
+    }
+  }
+
+  rectangle "AWS Regional Managed Services (us-east-1 | Auth via LabInstanceProfile / LabRole)" as awsServices #FDF2F4;line:DD344C {
+    storage "Amazon S3 Private Bucket (<S3_BUCKET> — R5, ADR-002)\nBlock Public Access ON (all 4) | Versioning Enabled\nSSE-S3 (AES256, BucketKey) | BucketOwnerEnforced\nCORS: https://<APP_DOMAIN> (GET, POST only)" as s3
+    component "IAM Instance Profile (R3)\nLabInstanceProfile -> LabRole\nPre-provisioned Learner Lab Role\n(Zero IAM creation, IMDSv2)" as iam #FDF2F4;line:DD344C
+  }
+}
+
+' Numbered Data & Control Flows
+endUser ..> cfDns : 1. DNS A lookup\n(<APP_DOMAIN>)
+cfDns ..> igw : Resolves to\n<EC2_APP_PUBLIC_IP>
+
+endUser --> igw : 2. HTTPS 443 / HTTP 80
+igw --> caddy : 443/80 (sg-app)
+caddy --> api : 3. Internal HTTP (:8080)\n(/api/*, /health on app_net)
+api --> db : 4. SQL 5432/tcp (VPC local)\nsg-app -> sg-db (<EC2_DB_PRIVATE_IP>)
+db --> ebs : 5. Bind mount\n(/mnt/db-data/postgres)
+
+api --> s3 : 6a. S3 API (HTTPS 443)\nPresign POST/GET & CSV upload\n(via LabInstanceProfile)
+endUser <..> s3 : 6b. Presigned POST / GET\n(HTTPS 443, CORS https://<APP_DOMAIN>)
+
+ec2Db ..> vpceS3 : 7. Private S3 access (HTTPS 443)\npl-63a5400a via LabInstanceProfile
+vpceS3 ..> s3 : Gateway Endpoint\n($0/hr, no NAT)
+
+operator ..> igw : 8a. SSH 22/tcp\n(<OPERATOR_IP>/32)
+igw ..> ec2App : 22/tcp (sg-app)
+ec2App ..> ec2Db : 8b. Bastion SSH 22/tcp\n(sg-app -> sg-db)
+
+ec2App ..> iam : IMDSv2
+ec2Db ..> iam : IMDSv2
+
+' Layout ordering hints
+endUser -[hidden]right- cfDns
+cfDns -[hidden]right- operator
+ebs -[hidden]right- vpceS3
+s3 -[hidden]right- iam
+
+legend bottom
+  |= Convention |= Meaning |
+  | Scope Note | DRAFT planned M3 topology verified against infra/vpc/provision_vpc.sh, infra/ec2/provision_ec2.sh, infra/storage/provision_storage.sh, infra/terraform/modules/*, compose.yaml, infra/compose.*.yaml, and infra/caddy/Caddyfile. |
+  | Solid Arrows | Primary runtime data path (HTTPS 443 -> Caddy -> API -> PostgreSQL 16 -> EBS, and API -> S3). |
+  | Dashed Arrows | DNS resolution (ADR-006 pending), browser direct presigned POST/GET to S3, private S3 Gateway Endpoint traffic, Bastion SSH, and IMDSv2 IAM auth. |
+  | Network & DB Invariants | No NAT Gateway, no Elastic IPs. unicircle-db-ec2 has NO public IPv4; PostgreSQL binds only to its private IP; sg-db accepts 5432 and 22 strictly from sg-app. |
+  | Learner Lab Guardrails | us-east-1 only, pre-provisioned LabInstanceProfile (LabRole) on both EC2 instances, zero static AWS keys, zero hardcoded ephemeral public IPs. |
+endlegend
+@enduml
