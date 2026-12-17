@@ -1,0 +1,15 @@
+# Secret scan - Milestone C package (#67)
+
+- Date: 2026-12-17
+- Tool: `gitleaks 8.21.2`
+- Command: `gitleaks detect --source . --no-banner --redact`
+- Scope: whole repository, full git history (149 commits, post-#65/#66 merge)
+- Exit code: 0
+
+## Summary output
+
+```text
+2:54PM INF 149 commits scanned.
+2:54PM INF scan completed in 656ms
+2:54PM INF no leaks found
+```
