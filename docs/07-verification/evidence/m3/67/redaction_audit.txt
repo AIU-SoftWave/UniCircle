@@ -1,6 +1,6 @@
 # Redaction audit - Milestone C package (#67)
 
-- Generated: 2026-12-17T11:29:21Z
+- Generated: 2026-12-17T11:35:10Z
 - Command: `python3 docs/07-verification/evidence/m3/67/scripts/redaction_audit.py`
 - Scope: `docs/07-verification/evidence/**` and `docs/**/*.md`
 - Files scanned: 98 text files (13 skipped: binary or this report)
