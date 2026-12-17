@@ -1,0 +1,46 @@
+# Issue #59 (T6) — Allowed Network Paths Evidence (Redacted)
+# Captured: 2026-12-17T06:58:45Z — 2026-12-17T06:59:55Z (us-east-1)
+# Environment: Live Milestone C stack (unicircle-app-ec2 i-06521d3f265c044db, unicircle-db-ec2 i-09e81f11115a89f80)
+
+=== A1: Workstation -> Public HTTPS Endpoint (443/tcp) ===
+# UTC: 2026-12-17T06:59:55Z
+# Note: WSL local stub resolver returned NXDOMAIN due to negative cache; public DNS resolves <APP_DOMAIN> -> <EC2_APP_PUBLIC_IP>.
+# Used curl --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" to bypass local stub negative cache.
+$ curl -sS -i --max-time 10 --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" "https://<APP_DOMAIN>/health"
+HTTP/2 200
+alt-svc: h3=":443"; ma=2592000
+content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; font-src 'self'; connect-src 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; form-action 'self' https://*.s3.amazonaws.com https://*.s3.*.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+content-type: application/json; charset=utf-8
+date: Thu, 17 Dec 2026 06:58:45 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000; includeSubDomains
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+
+{"status":"ok"}
+# Exit code: 0
+
+=== A2: App Host (unicircle-app-ec2) -> Private DB Host (unicircle-db-ec2:5432) & Loopback Readiness ===
+# UTC: 2026-12-17T06:58:48Z (executed on ec2-user@<EC2_APP_PUBLIC_IP>)
+
+$ timeout 5 bash -c '</dev/tcp/<EC2_DB_PRIVATE_IP>/5432' && echo open
+open
+# Exit code: 0
+
+$ curl -sS -i --max-time 5 http://127.0.0.1:8080/health/ready
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Thu, 17 Dec 2026 06:58:47 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"status":"ready","database":"ok"}
+# Exit code: 0
+
+=== App Host Container Port Bindings (sudo docker ps, UTC: 2026-12-17T06:59:45Z) ===
+$ sudo docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+NAMES               STATUS                   PORTS
+unicircle-proxy-1   Up 8 minutes (healthy)   0.0.0.0:80->80/tcp, :::80->80/tcp, 0.0.0.0:443->443/tcp, :::443->443/tcp, 0.0.0.0:443->443/udp, :::443->443/udp, 2019/tcp
+unicircle-api-1     Up 9 minutes (healthy)   127.0.0.1:8080->8080/tcp
+# Exit code: 0

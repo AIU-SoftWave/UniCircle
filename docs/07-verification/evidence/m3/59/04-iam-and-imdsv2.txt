@@ -1,0 +1,49 @@
+# Issue #59 (T6) — IAM (LabInstanceProfile / LabRole) & IMDSv2 Enforcement Evidence (Redacted)
+# Captured: 2026-12-17T06:59:45Z (executed directly on unicircle-app-ec2 i-06521d3f265c044db, us-east-1)
+# Credentials source: EC2 IMDSv2 -> LabInstanceProfile (zero static AWS keys on instance)
+
+=== 1. Caller Identity via LabInstanceProfile ===
+$ aws sts get-caller-identity --region us-east-1 --query Arn --output text
+arn:aws:sts::<AWS_ACCOUNT_ID>:assumed-role/LabRole/i-06521d3f265c044db
+# Exit code: 0
+
+=== 2. Allowed IAM Action: S3 HeadBucket ===
+$ aws s3api head-bucket --region us-east-1 --bucket unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1
+{
+    "BucketArn": "arn:aws:s3:::unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1",
+    "BucketRegion": "us-east-1",
+    "AccessPointAlias": false
+}
+# Exit code: 0
+
+=== 3. Allowed IAM Action: S3 List Objects Summary ===
+$ aws s3 ls s3://unicircle-cse363-<AWS_ACCOUNT_ID>-us-east-1 --region us-east-1 --summarize | tail -2
+Total Objects: 0
+   Total Size: 0
+# Exit code: 0
+
+=== 4. Denied IAM Action (Negative Probe): iam:CreateUser ===
+$ aws iam create-user --user-name unicircle-t6-probe
+aws: [ERROR]: An error occurred (AccessDenied) when calling the CreateUser operation: User: arn:aws:sts::<AWS_ACCOUNT_ID>:assumed-role/LabRole/i-06521d3f265c044db is not authorized to perform: iam:CreateUser on resource: arn:aws:iam::<AWS_ACCOUNT_ID>:user/unicircle-t6-probe because no identity-based policy allows the iam:CreateUser action.
+# Exit code: 254 (expected AccessDenied — no IAM user created)
+
+=== 5. Optional IAM Action: EC2 DescribeInstances (LabRole scope) ===
+$ aws ec2 describe-instances --region us-east-1 --instance-ids i-06521d3f265c044db \
+    --query 'Reservations[0].Instances[0].{InstanceId:InstanceId,State:State.Name,IamInstanceProfile:IamInstanceProfile.Arn}' \
+    --output json
+{
+    "InstanceId": "i-06521d3f265c044db",
+    "State": "running",
+    "IamInstanceProfile": "arn:aws:iam::<AWS_ACCOUNT_ID>:instance-profile/LabInstanceProfile"
+}
+# Exit code: 0 (allowed under LabRole)
+
+=== 6. IMDSv2 Enforcement (Token Required) ===
+# Without IMDSv2 session token (IMDSv1 disabled):
+$ curl -s -o /dev/null -w '%{http_code}\n' http://169.254.169.254/latest/meta-data/
+401
+
+# With IMDSv2 session token (token not printed):
+$ TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+$ curl -s -o /dev/null -w '%{http_code}\n' -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/
+200

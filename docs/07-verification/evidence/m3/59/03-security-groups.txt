@@ -1,0 +1,96 @@
+# Issue #59 (T6) — AWS Security Group Rules Evidence (Redacted)
+# Captured: 2026-12-17T07:00:34Z (us-east-1)
+# Command:
+#   aws ec2 describe-security-groups --region us-east-1 \
+#     --group-ids sg-082963ab805c708e3 sg-03deee7d5817190dc \
+#     --query 'SecurityGroups[].{GroupId:GroupId,GroupName:GroupName,VpcId:VpcId,IpPermissions:IpPermissions}' \
+#     --output json
+
+[
+    {
+        "GroupId": "sg-03deee7d5817190dc",
+        "GroupName": "unicircle-sg-db",
+        "VpcId": "vpc-04ead064ffb627d72",
+        "IpPermissions": [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 5432,
+                "ToPort": 5432,
+                "UserIdGroupPairs": [
+                    {
+                        "Description": "DB access from sg-app only",
+                        "UserId": "<AWS_ACCOUNT_ID>",
+                        "GroupId": "sg-082963ab805c708e3"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            },
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 22,
+                "ToPort": 22,
+                "UserIdGroupPairs": [
+                    {
+                        "Description": "Bastion SSH from sg-app only",
+                        "UserId": "<AWS_ACCOUNT_ID>",
+                        "GroupId": "sg-082963ab805c708e3"
+                    }
+                ],
+                "IpRanges": [],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    },
+    {
+        "GroupId": "sg-082963ab805c708e3",
+        "GroupName": "unicircle-sg-app",
+        "VpcId": "vpc-04ead064ffb627d72",
+        "IpPermissions": [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 80,
+                "ToPort": 80,
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "HTTP redirect and ACME HTTP-01",
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            },
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 22,
+                "ToPort": 22,
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "Operator SSH and bastion entry",
+                        "CidrIp": "<OPERATOR_IP>/32"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            },
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 443,
+                "ToPort": 443,
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "HTTPS public ingress",
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    }
+]

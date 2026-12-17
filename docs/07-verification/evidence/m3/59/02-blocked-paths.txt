@@ -1,0 +1,47 @@
+# Issue #59 (T6) — Blocked Network Paths Evidence (Redacted)
+# Captured: 2026-12-17T06:59:58Z — 2026-12-17T07:00:34Z (us-east-1)
+# Environment: Live Milestone C stack (unicircle-app-ec2 i-06521d3f265c044db, unicircle-db-ec2 i-09e81f11115a89f80)
+
+=== B1: External (Workstation) -> Database Port 5432 ===
+# UTC: 2026-12-17T06:59:58Z
+
+# B1a: External probe to App EC2 public IP on 5432/tcp (blocked by sg-app; 5432 not published on app host)
+$ timeout 8 bash -c '</dev/tcp/<EC2_APP_PUBLIC_IP>/5432'
+# Exit code: 124 (timed out — SYN dropped by unicircle-sg-app)
+
+# B1b: Verify DB EC2 has NO public IPv4 address
+$ aws ec2 describe-instances --region us-east-1 --instance-ids i-09e81f11115a89f80 \
+    --query 'Reservations[0].Instances[0].{InstanceId:InstanceId,State:State.Name,PublicIpAddress:PublicIpAddress,PrivateIpAddress:PrivateIpAddress,SubnetId:SubnetId}' \
+    --output json
+{
+    "InstanceId": "i-09e81f11115a89f80",
+    "State": "running",
+    "PublicIpAddress": null,
+    "PrivateIpAddress": "<EC2_DB_PRIVATE_IP>",
+    "SubnetId": "subnet-0359fa9768a4adf01"
+}
+# Exit code: 0
+
+# B1c: External probe to DB EC2 private IP on 5432/tcp (RFC1918 unroutable from outside VPC)
+$ timeout 8 bash -c '</dev/tcp/<EC2_DB_PRIVATE_IP>/5432'
+# Exit code: 124 (timed out — private subnet address unroutable externally)
+
+=== B2: SSH (22/tcp) from Outside Authorized <OPERATOR_IP>/32 vs. Inside <OPERATOR_IP>/32 ===
+# UTC: 2026-12-17T07:00:16Z
+
+# Control (allowed): Workstation inside <OPERATOR_IP>/32 -> <EC2_APP_PUBLIC_IP>:22
+$ timeout 8 bash -c '</dev/tcp/<EC2_APP_PUBLIC_IP>/22' && echo open
+open
+# Exit code: 0 (authorized operator CIDR permitted by unicircle-sg-app)
+
+# Blocked: App EC2 hairpin via IGW -> <EC2_APP_PUBLIC_IP>:22
+# Traffic exits VPC via IGW with source IP <EC2_APP_PUBLIC_IP>, which is outside <OPERATOR_IP>/32.
+# unicircle-sg-app drops the inbound 22/tcp SYN packet.
+$ ssh ec2-user@<EC2_APP_PUBLIC_IP> "timeout 8 bash -c '</dev/tcp/<EC2_APP_PUBLIC_IP>/22'"
+# Exit code: 124 (timed out — dropped by unicircle-sg-app)
+
+=== B3 (Optional): External (Workstation) -> Internal API Port 8080 ===
+# UTC: 2026-12-17T07:00:26Z
+# unicircle-api-1 binds 127.0.0.1:8080->8080/tcp only and 8080/tcp is not allowed in unicircle-sg-app.
+$ timeout 8 bash -c '</dev/tcp/<EC2_APP_PUBLIC_IP>/8080'
+# Exit code: 124 (timed out — dropped by unicircle-sg-app)
