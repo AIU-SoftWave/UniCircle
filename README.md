@@ -95,11 +95,11 @@ Before opening your first PR, read [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECUR
 
 ---
 
-## Operational Runbooks (DRAFT — Pending T1/T2/T3/T5/T8 & Teardown Merge)
+## Operational Runbooks
 
 > [!NOTE]
-> Live deployment (`#55`), `T4` (`#57`), `T6` (`#59`), and `T7` (`#60`) are verified and linked below. Remaining `PENDING` entries (`T1`/`T2` in PR `#98`, `T3`, `T5`, `T8`, and teardown in `COST_ESTIMATE.md` §6.5 / PR `#96`) will be linked as they merge.
-> Key references: [Architecture ADRs](docs/04-adr/) · [Architecture Diagrams](docs/05-diagrams/README.md) · [VPC & Networking](docs/03-architecture/VPC_NETWORKING.md) · [Storage Design](docs/03-architecture/STORAGE.md) · [IAM Matrix](docs/03-architecture/IAM_MATRIX.md) · [Infra Guide](infra/README.md) · [Ops Scripts](infra/ops/README.md) · [Cost Estimate](docs/06-operations/COST_ESTIMATE.md).
+> All Core Milestone C deliverables (`R1`–`R8`), mandatory verification tests (`T1`–`T8`), fresh-clone redeploy (`#64`), and teardown hygiene (`#62`) are verified and linked below.
+> Key references: [Architecture ADRs](docs/04-adr/) · [Architecture Diagrams](docs/05-diagrams/README.md) · [VPC & Networking](docs/03-architecture/VPC_NETWORKING.md) · [Storage Design](docs/03-architecture/STORAGE.md) · [IAM Matrix](docs/03-architecture/IAM_MATRIX.md) · [Infra Guide](infra/README.md) · [Ops Scripts](infra/ops/README.md) · [Cost Estimate & Teardown](docs/06-operations/COST_ESTIMATE.md) · [Master Test Matrix](docs/07-verification/TEST_RECORD_TEMPLATE.md).
 
 ### Prerequisites
 
@@ -131,7 +131,7 @@ The local stack runs three cooperating containers defined in [`compose.yaml`](co
    ```
 2. Edit `.env` for local demo use (never commit `.env`):
    - Set `DB_PASSWORD` to a local-only value.
-   - To populate synthetic demo accounts and student families, set `SEED_SAMPLE_DATA=true` and `SEED_USER_PASSWORD` (at least 12 characters). Keep `SEED_SAMPLE_DATA=false` on EC2.
+   - To populate synthetic demo accounts and student families, set `SEED_SAMPLE_DATA=true` and `SEED_USER_PASSWORD` (at least 12 characters). Keep `SEED_SAMPLE_DATA=false` on EC2 unless running a synthetic demo/verification pass.
    - Keep `APP_DOMAIN=localhost` and `AUTH_COOKIE_SECURE=true` (Caddy serves HTTPS on `https://localhost` with its internal CA).
 3. Build and start the stack:
    ```bash
@@ -154,7 +154,7 @@ For API-specific development details, see [`src/api/README.md`](src/api/README.m
 
 ### AWS Deployment (AWS Academy Learner Lab)
 
-This step-by-step runbook reproduces the live 2026-12-17 deployment verified in [`docs/07-verification/M3_FINAL_DEPLOYMENT.md`](docs/07-verification/M3_FINAL_DEPLOYMENT.md) (`2-ec2` split topology: `unicircle-app-ec2` in `10.0.1.0/24` + `unicircle-db-ec2` in `10.0.2.0/24`, zero NAT Gateway, zero Elastic IPs). For the single-EC2 fallback or optional Terraform path, see [`infra/README.md`](infra/README.md) and [`infra/terraform/README.md`](infra/terraform/README.md).
+This step-by-step runbook deploys the primary **2-EC2 split topology** (`unicircle-app-ec2` in `10.0.1.0/24` + `unicircle-db-ec2` in `10.0.2.0/24`, zero NAT Gateway, zero Elastic IPs) from a fresh clone. Verified end-to-end from an empty Learner Lab account in **19m12s** `[measured]` (see [`M3_FRESH_CLONE_REDEPLOY.md`](docs/07-verification/M3_FRESH_CLONE_REDEPLOY.md) and [`M3_FINAL_DEPLOYMENT.md`](docs/07-verification/M3_FINAL_DEPLOYMENT.md)). For the single-EC2 fallback or optional Terraform path, see [`infra/README.md`](infra/README.md) and [`infra/terraform/README.md`](infra/terraform/README.md).
 
 #### 1. Prepare Operator Config Files (Outside Git)
 
@@ -164,7 +164,8 @@ Keep all operator config and key files untracked (`chmod 600` / `400`):
 # 1a. Infrastructure parameters (gitignored; keep infra/state.env as a regular file, never a symlink)
 cp infra/config.env.example infra/config.env
 chmod 600 infra/config.env
-echo "$(curl -fsS https://checkip.amazonaws.com)/32"
+MY_CIDR="$(curl -fsS https://checkip.amazonaws.com)/32"
+sed -i "s|^OPERATOR_CIDR=.*|OPERATOR_CIDR=\"${MY_CIDR}\"|" infra/config.env
 
 # 1b. Cloudflare DNS credentials outside the repo (ADR-006)
 mkdir -p ~/.config/unicircle
@@ -172,7 +173,7 @@ cp infra/dns/cloudflare.env.example ~/.config/unicircle/cloudflare.env
 chmod 600 ~/.config/unicircle/cloudflare.env
 ```
 
-- Edit `infra/config.env`: set `KEY_NAME`, `KEY_PATH` (your `chmod 400` EC2 `.pem` file outside Git), `OPERATOR_CIDR` (your `/32` IP, never `0.0.0.0/0`), `APP_DOMAIN` (bare hostname, no `https://`, no raw IP), `DEPLOY_MODE="2-ec2"`, and `UPDATE_DNS="true"` (so `manage_instances.sh start` refreshes Cloudflare DNS automatically).
+- Edit `infra/config.env`: set `KEY_NAME`, `KEY_PATH` (your `chmod 400` EC2 `.pem` file outside Git), `APP_DOMAIN` (bare hostname, no `https://`, no raw IP), `DEPLOY_MODE="2-ec2"`, and `UPDATE_DNS="true"` (so `manage_instances.sh start` refreshes Cloudflare DNS automatically). Confirm `OPERATOR_CIDR` was written as `<OPERATOR_IP>/32` (never `0.0.0.0/0`).
 - Edit `~/.config/unicircle/cloudflare.env`: set `CF_API_TOKEN` (`Zone:Read` + `Zone.DNS:Edit` for one zone), `CF_ZONE_NAME`, and `APP_DOMAIN`.
 
 #### 2. Provision VPC, EC2 & Storage
@@ -187,17 +188,24 @@ Each script is idempotent and writes resource IDs and IPs (`APP_PUBLIC_IP`, `DB_
 
 #### 3. Mount `/mnt/db-data` on the Private DB Host (via Bastion)
 
-Always use `-n -o BatchMode=yes -o IdentitiesOnly=yes` with an explicit `ProxyCommand` for two-hop bastion SSH so non-interactive commands never hang:
+Because `APP_PUBLIC_IP` is ephemeral after every stop/start or redeploy, refresh `~/.ssh/known_hosts` and use `-o StrictHostKeyChecking=accept-new` together with `-n -o BatchMode=yes -o IdentitiesOnly=yes` and an explicit `ProxyCommand`:
 
 ```bash
 source infra/config.env
 source infra/state.env
-BASTION_CMD="ssh -i \"$KEY_PATH\" -o BatchMode=yes -o IdentitiesOnly=yes -W %h:%p ec2-user@$APP_PUBLIC_IP"
 
-scp -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o ProxyCommand="$BASTION_CMD" \
+# Refresh host key for the new ephemeral public IP (repeat after every start/redeploy)
+ssh-keygen -R "$APP_PUBLIC_IP" 2>/dev/null || true
+ssh-keyscan -H "$APP_PUBLIC_IP" >> ~/.ssh/known_hosts
+
+BASTION_CMD="ssh -i \"$KEY_PATH\" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -W %h:%p ec2-user@$APP_PUBLIC_IP"
+
+scp -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+  -o ProxyCommand="$BASTION_CMD" \
   infra/storage/mount_data_volume.sh "ec2-user@$DB_PRIVATE_IP:~/"
 
-ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o ProxyCommand="$BASTION_CMD" \
+ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+  -o ProxyCommand="$BASTION_CMD" \
   "ec2-user@$DB_PRIVATE_IP" "bash ~/mount_data_volume.sh $EBS_DATA_VOLUME_ID"
 ```
 
@@ -210,21 +218,83 @@ Point `<APP_DOMAIN>` to `<EC2_APP_PUBLIC_IP>` (`proxied=false`, TTL `60`) **befo
 ./infra/dns/update_dns.sh --wait      # Creates/updates A record and waits for DNS resolution
 ```
 
+> [!NOTE]
+> If `--wait` times out after 180s with an empty local resolution (`NXDOMAIN`), that timeout is **non-fatal** when Cloudflare DoH already resolves `<APP_DOMAIN>` to `<EC2_APP_PUBLIC_IP>` — it is caused by a local/WSL stub resolver negative cache. Verify via Cloudflare DoH and continue using `curl --resolve` (see [Troubleshooting](#troubleshooting)).
+
 #### 5. Bootstrap Private DB Host First, Then App Host
 
-Prepare an untracked `~/.unicircle.env` (`chmod 600`) on each host containing `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `S3_BUCKET`, `AWS_REGION` (and on `unicircle-app-ec2`: `APP_DOMAIN`, `AUTH_COOKIE_SECURE=true`, `SEED_SAMPLE_DATA=false`).
+On EC2, `--env-file ~/.unicircle.env` (`chmod 600`) is the **single source of truth** copied into `~/unicircle/.env` by `ec2-bootstrap.sh`. Prepare an untracked local file (never commit it) using these keys and your own secret values:
 
-- **DB host (`unicircle-db-ec2` — private subnet, no NAT Gateway):**
-  1. Install Docker and Git over `$0/hr` `vpce-s3`: `sudo dnf install -y docker git` (took `75s` live in `#55`).
-  2. Stage Docker Compose plugin `>= v2.24.4`, a Git bundle of `main` (`git bundle create unicircle.bundle main`), and `postgres:16-alpine` tarball (`docker save postgres:16-alpine -o postgres.tar`) via bastion `scp`, clone into `~/unicircle`, and `sudo docker load -i ~/postgres.tar` (full commands in [`infra/README.md` §6](infra/README.md#6-bootstrap-the-ec2-application-stack-issue-25)).
-  3. Copy `infra/scripts/ec2-bootstrap.sh` to `~/` and run (uses `compose.yaml` + `infra/compose.ebs.yaml` + `infra/compose.db-ec2.yaml`):
-     ```bash
-     bash ~/ec2-bootstrap.sh --branch main --role db --db-ip "$DB_PRIVATE_IP" --offline --env-file ~/.unicircle.env
-     ```
-- **App host (`unicircle-app-ec2` — public subnet):**
-  Copy `infra/scripts/ec2-bootstrap.sh` to `~/` and run (uses `compose.yaml` + `infra/compose.app-ec2.yaml`, builds `unicircle-api:0.1` and `unicircle-proxy:0.1`):
+```bash
+# Example ~/.unicircle.env template (placeholder values — generate strong passwords locally; chmod 600)
+cat <<'EOF' > /tmp/unicircle.env
+DB_NAME=unicircle
+DB_USER=unicircle
+DB_PASSWORD=<STRONG_DB_PASSWORD>
+S3_BUCKET=<S3_BUCKET_NAME>
+AWS_REGION=us-east-1
+APP_DOMAIN=<APP_DOMAIN>
+AUTH_COOKIE_SECURE=true
+# Keep false in production; if set to true for synthetic demo/verification accounts,
+# SEED_USER_PASSWORD (12+ chars) is required:
+SEED_SAMPLE_DATA=false
+SEED_USER_PASSWORD=<STRONG_12_PLUS_CHAR_SEED_PASSWORD_IF_SEEDING>
+EOF
+chmod 600 /tmp/unicircle.env
+```
+
+- **5a. Stage offline artifacts & bootstrap `unicircle-db-ec2` (private subnet, no NAT Gateway):**
+  Create the Git bundle from `origin/main` (works from any branch), save `postgres:16-alpine`, download and SHA-256-verify Docker Compose `v2.39.4` (matching `infra/scripts/ec2-bootstrap.sh`), and `scp` everything through the bastion:
   ```bash
-  bash ~/ec2-bootstrap.sh --branch main --role app --db-ip "$DB_PRIVATE_IP" --env-file ~/.unicircle.env
+  # On workstation: prepare offline DB staging artifacts
+  git fetch origin
+  git branch -f main origin/main
+  git bundle create /tmp/unicircle.bundle main
+
+  docker pull public.ecr.aws/docker/library/postgres:16-alpine
+  docker tag public.ecr.aws/docker/library/postgres:16-alpine postgres:16-alpine
+  docker save postgres:16-alpine -o /tmp/postgres.tar
+
+  curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+    "https://github.com/docker/compose/releases/download/v2.39.4/docker-compose-linux-x86_64" \
+    -o /tmp/docker-compose
+  printf '%s  %s\n' "7af95166a730b87e172d4fc9aefea8725d3c6c7327d59149267b452114ddb7d4" /tmp/docker-compose \
+    | sha256sum --check --status
+
+  # Copy artifacts, bootstrap script, and env file to unicircle-db-ec2 via bastion
+  scp -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+    -o ProxyCommand="$BASTION_CMD" \
+    /tmp/unicircle.bundle /tmp/postgres.tar /tmp/docker-compose \
+    infra/scripts/ec2-bootstrap.sh /tmp/unicircle.env \
+    "ec2-user@$DB_PRIVATE_IP:~/"
+
+  # On unicircle-db-ec2 (runs compose.yaml + infra/compose.ebs.yaml + infra/compose.db-ec2.yaml):
+  ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+    -o ProxyCommand="$BASTION_CMD" "ec2-user@$DB_PRIVATE_IP" "
+      set -euo pipefail
+      mv ~/unicircle.env ~/.unicircle.env && chmod 600 ~/.unicircle.env
+      sudo dnf install -y docker git
+      sudo systemctl enable --now docker
+      sudo install -Dm755 ~/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+      rm -rf ~/unicircle && git clone --branch main ~/unicircle.bundle ~/unicircle
+      sudo docker load -i ~/postgres.tar
+      bash ~/ec2-bootstrap.sh --branch main --role db --db-ip '$DB_PRIVATE_IP' --offline --env-file ~/.unicircle.env
+    "
+  ```
+- **5b. Stage & bootstrap `unicircle-app-ec2` (public subnet):**
+  ```bash
+  # Copy bootstrap script and env file to unicircle-app-ec2
+  scp -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+    infra/scripts/ec2-bootstrap.sh /tmp/unicircle.env "ec2-user@$APP_PUBLIC_IP:~/"
+  rm -f /tmp/unicircle.env
+
+  # On unicircle-app-ec2 (runs compose.yaml + infra/compose.app-ec2.yaml):
+  ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+    "ec2-user@$APP_PUBLIC_IP" "
+      set -euo pipefail
+      mv ~/unicircle.env ~/.unicircle.env && chmod 600 ~/.unicircle.env
+      bash ~/ec2-bootstrap.sh --branch main --role app --db-ip '$DB_PRIVATE_IP' --env-file ~/.unicircle.env
+    "
   ```
 
 #### 6. Verify TLS Certificate, Health & Orphan Audit
@@ -238,8 +308,14 @@ curl -fsS "https://$APP_DOMAIN/health"                                        # 
 curl -sS -o /dev/null -w "%{http_code}\n" "https://$APP_DOMAIN/health/ready"  # Expected: 404 (blocked publicly)
 curl -sS -o /dev/null -w "%{http_code}\n" "http://$APP_DOMAIN/health"         # Expected: 308 -> https://
 
-# Internal DB readiness over SSH loopback tunnel (in another terminal: curl -fsS http://127.0.0.1:8080/health/ready):
-ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -N -L 8080:127.0.0.1:8080 "ec2-user@$APP_PUBLIC_IP"
+# Internal DB readiness over an SSH loopback tunnel on a free local port (e.g. 18080,
+# avoiding collisions if local port 8080 is already in use):
+ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+  -N -L 18080:127.0.0.1:8080 "ec2-user@$APP_PUBLIC_IP" &
+TUNNEL_PID=$!
+sleep 2
+curl -fsS http://127.0.0.1:18080/health/ready                                 # Expected: 200 {"status":"ready","database":"ok"}
+kill "$TUNNEL_PID"
 
 # Confirm zero orphaned CSE363 resources while running:
 ./infra/ops/verify_no_orphans.sh --allow-running
@@ -269,24 +345,28 @@ ssh -n -i "$KEY_PATH" -o BatchMode=yes -o IdentitiesOnly=yes -N -L 8080:127.0.0.
 
 | Test | CSE363 Req | Scope | M2 / Intermediate Evidence | Final M3 Live Evidence |
 | :---: | :---: | :--- | :--- | :--- |
-| **T1** | `R1` | Public HTTPS reachability & end-to-end user workflows | [`M2_APP_EC2_DEPLOYMENT.md`](docs/07-verification/M2_APP_EC2_DEPLOYMENT.md) | `PENDING` — `docs/07-verification/M3_T1_REACHABILITY.md` *(open in PR `#98`)* · Deployment base: [`M3_FINAL_DEPLOYMENT.md`](docs/07-verification/M3_FINAL_DEPLOYMENT.md) |
-| **T2** | `R6` | Multi-container Compose communication, healthchecks & image improvements | [`M3_DOCKER_IMAGE_IMPROVEMENTS.md`](docs/07-verification/M3_DOCKER_IMAGE_IMPROVEMENTS.md) | `PENDING` — `docs/07-verification/M3_T2_CONTAINER_COOPERATION.md` *(open in PR `#98`)* |
-| **T3** | `R4`, `R6` | EBS persistence across container recreation & EC2 stop/start | [`M2_EBS_S3_STORAGE.md`](docs/07-verification/M2_EBS_S3_STORAGE.md) | `PENDING` — `docs/07-verification/M3_T3_PERSISTENCE.md` |
-| **T4** | `R5` | Private S3 upload, versioning (`v1 -> v2`), presigned URLs, public access blocked | [`M2_EBS_S3_STORAGE.md`](docs/07-verification/M2_EBS_S3_STORAGE.md) | **`PASS`** — [`M3_T4_STORAGE_PROTECTION.md`](docs/07-verification/M3_T4_STORAGE_PROTECTION.md) |
-| **T5** | `R4` | EBS snapshot creation & restore drill (`infra/ops/ebs_snapshot_restore.sh`) | `PENDING` | `PENDING` — `docs/07-verification/M3_T5_EBS_SNAPSHOT_RESTORE.md` |
+| **T1** | `R1` | Public HTTPS reachability & end-to-end user workflows | [`M2_APP_EC2_DEPLOYMENT.md`](docs/07-verification/M2_APP_EC2_DEPLOYMENT.md) | **`PASS`** — [`M3_T1_REACHABILITY.md`](docs/07-verification/M3_T1_REACHABILITY.md) · [`M3_FINAL_DEPLOYMENT.md`](docs/07-verification/M3_FINAL_DEPLOYMENT.md) |
+| **T2** | `R6` | Multi-container Compose communication, healthchecks & image improvements | [`M3_DOCKER_IMAGE_IMPROVEMENTS.md`](docs/07-verification/M3_DOCKER_IMAGE_IMPROVEMENTS.md) | **`PASS`** — [`M3_T2_CONTAINER_COOPERATION.md`](docs/07-verification/M3_T2_CONTAINER_COOPERATION.md) |
+| **T3** | `R4`, `R6` | EBS persistence across container recreation & EC2 stop/start | [`M2_EBS_S3_STORAGE.md`](docs/07-verification/M2_EBS_S3_STORAGE.md) | **`PASS`** — [`M3_T3_PERSISTENCE.md`](docs/07-verification/M3_T3_PERSISTENCE.md) |
+| **T4** | `R5` | Private S3 upload, versioning (`v1 -> v2`), presigned URLs, public access blocked | [`M2_EBS_S3_STORAGE.md`](docs/07-verification/M2_EBS_S3_STORAGE.md) | **`PASS`** — [`M3_T4_STORAGE_PROTECTION.md`](docs/07-verification/M3_T4_STORAGE_PROTECTION.md) · [`M3_ROSTER_EXPORT_S3_VERSIONING.md`](docs/07-verification/M3_ROSTER_EXPORT_S3_VERSIONING.md) |
+| **T5** | `R4` | EBS snapshot creation & restore drill (`infra/ops/ebs_snapshot_restore.sh`) | — | **`PASS`** — [`M3_T5_EBS_SNAPSHOT_RESTORE.md`](docs/07-verification/M3_T5_EBS_SNAPSHOT_RESTORE.md) |
 | **T6** | `R2`, `R3` | Network boundaries (2 allowed + 3 blocked paths) & IAM allowed/denied + IMDSv2 | [`M2_VPC_EC2_PROVISIONING.md`](docs/07-verification/M2_VPC_EC2_PROVISIONING.md) | **`PASS`** — [`M3_T6_SECURITY_BOUNDARY_IAM.md`](docs/07-verification/M3_T6_SECURITY_BOUNDARY_IAM.md) |
-| **T7** | `R7`, `R8` | AWS CLI v2 repeatable ops (6–7 ops across EC2/EBS/S3) & teardown audit | [`M2_VPC_EC2_PROVISIONING.md`](docs/07-verification/M2_VPC_EC2_PROVISIONING.md) · [`M2_TERRAFORM_IAC.md`](docs/07-verification/M2_TERRAFORM_IAC.md) | **`PASS`** — [`M3_T7_AWS_CLI_AUTOMATION.md`](docs/07-verification/M3_T7_AWS_CLI_AUTOMATION.md) *(teardown audit `PENDING` in `docs/06-operations/COST_ESTIMATE.md` §6.5, PR `#96`)* |
-| **T8** | `R8` | Simulated failure diagnosis & recovery within 5 minutes | `PENDING` | `PENDING` — `docs/07-verification/M3_T8_FAILURE_RECOVERY.md` |
+| **T7** | `R7`, `R8` | AWS CLI v2 repeatable ops (6–7 ops across EC2/EBS/S3) & teardown audit | [`M2_VPC_EC2_PROVISIONING.md`](docs/07-verification/M2_VPC_EC2_PROVISIONING.md) · [`M2_TERRAFORM_IAC.md`](docs/07-verification/M2_TERRAFORM_IAC.md) | **`PASS`** — [`M3_T7_AWS_CLI_AUTOMATION.md`](docs/07-verification/M3_T7_AWS_CLI_AUTOMATION.md) · [`COST_ESTIMATE.md` §6.5](docs/06-operations/COST_ESTIMATE.md#65-ordered-cleanup-checklist-and-executed-teardown-evidence) |
+| **T8** | `R8` | Simulated failure diagnosis & recovery within 5 minutes | — | **`PASS`** — [`M3_T8_FAILURE_RECOVERY.md`](docs/07-verification/M3_T8_FAILURE_RECOVERY.md) |
 
-Master verification checklist: [`docs/07-verification/TEST_RECORD_TEMPLATE.md`](docs/07-verification/TEST_RECORD_TEMPLATE.md) · M2 checkpoint summary: [`docs/07-verification/M2_TECHNICAL_CHECKPOINT.md`](docs/07-verification/M2_TECHNICAL_CHECKPOINT.md).
+- **Additional End-to-End Milestone C Records:**
+  - Fresh-clone README redeploy (`19m12s` `[measured]`): [`M3_FRESH_CLONE_REDEPLOY.md`](docs/07-verification/M3_FRESH_CLONE_REDEPLOY.md)
+  - Organizer browser workflow (including CSP S3 upload fix): [`M3_ORGANIZER_BROWSER_WORKFLOW.md`](docs/07-verification/M3_ORGANIZER_BROWSER_WORKFLOW.md)
+  - Attendee roster CSV export & S3 versioning: [`M3_ROSTER_EXPORT_S3_VERSIONING.md`](docs/07-verification/M3_ROSTER_EXPORT_S3_VERSIONING.md)
+  - Master `T1`–`T8` matrix: [`docs/07-verification/TEST_RECORD_TEMPLATE.md`](docs/07-verification/TEST_RECORD_TEMPLATE.md) · M2 checkpoint summary: [`docs/07-verification/M2_TECHNICAL_CHECKPOINT.md`](docs/07-verification/M2_TECHNICAL_CHECKPOINT.md).
 
 ### Troubleshooting
 
-Real issues encountered and resolved during Milestone C (`#55`–`#60`):
+Real issues encountered and resolved during Milestone C (`#55`–`#64`):
 
 - **Docker Hub `429 Too Many Requests` rate limit during image builds:** UniCircle Dockerfiles (`infra/caddy/Dockerfile`, `src/web/Dockerfile`) use **ECR Public** mirrors (`public.ecr.aws/docker/library/...`) to avoid anonymous Docker Hub pull limits. If staging `postgres:16-alpine` hits a rate limit on a workstation, pull `public.ecr.aws/docker/library/postgres:16-alpine` and re-tag it to `postgres:16-alpine` before `docker save`.
-- **Local / WSL DNS stub resolver returns `NXDOMAIN` right after creating or updating the Cloudflare A record:** A local stub resolver can retain a negative cache entry even after public DNS propagates. Confirm public resolution via Cloudflare DoH (`curl -fsS -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$APP_DOMAIN&type=A"`), and pass `--resolve "$APP_DOMAIN:443:$APP_PUBLIC_IP"` (or `:80:`) to `curl` until the local cache expires.
-- **SSH or two-hop bastion commands hang in scripts / non-interactive terminals:** Always include `-n -o BatchMode=yes -o IdentitiesOnly=yes` and an explicit `ProxyCommand="ssh -i \"$KEY_PATH\" -o BatchMode=yes -o IdentitiesOnly=yes -W %h:%p ec2-user@$APP_PUBLIC_IP"` so SSH never waits on stdin or interactive prompts.
+- **Local / WSL DNS stub resolver returns `NXDOMAIN` right after creating or updating the Cloudflare A record:** A local stub resolver can retain a negative cache entry even after public DNS propagates (causing `update_dns.sh --wait` to time out after 180s). Confirm public resolution via Cloudflare DoH (`curl -fsS -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$APP_DOMAIN&type=A"`), and pass `--resolve "$APP_DOMAIN:443:$APP_PUBLIC_IP"` (or `:80:`) to `curl` until the local cache expires.
+- **SSH `Host key verification failed` or commands hanging in scripts / non-interactive terminals:** After every stop/start or redeploy, refresh `~/.ssh/known_hosts` (`ssh-keygen -R "$APP_PUBLIC_IP"` + `ssh-keyscan -H "$APP_PUBLIC_IP" >> ~/.ssh/known_hosts`) and pass `-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new` with an explicit `ProxyCommand` for two-hop DB access.
 - **`infra/state.env` symlink breaks after running provisioning scripts:** `save_state_var` updates `infra/state.env` atomically with `mktemp` + `mv`, which replaces symlinks with a regular file. Keep `infra/state.env` as a real untracked file in `infra/` rather than symlinking it across worktrees.
 - **AWS Academy Learner Lab 4-hour credential expiry & ephemeral IP rotation:** Temporary STS tokens expire every ~4 hours (`ExpiredToken` / `InvalidClientTokenId`). Refresh `~/.aws/credentials` from the Learner Lab "AWS Details" panel, update `OPERATOR_CIDR` in `infra/config.env` if your public IP changed, and run `./infra/ec2/manage_instances.sh start` (with `UPDATE_DNS="true"` to auto-sync Cloudflare DNS). If `APP_DOMAIN` itself changed, also run `./infra/storage/provision_storage.sh --cors-only`.
 - **`/health/ready` returns `503` (`DATABASE_UNAVAILABLE`):** Check `docker compose ps` and `docker compose logs --tail=50` on both hosts; on `unicircle-db-ec2`, verify `/mnt/db-data` is mounted (`findmnt /mnt/db-data`) and PostgreSQL is listening on `<EC2_DB_PRIVATE_IP>:5432`; verify `sg-db` allows `5432/tcp` from `sg-app` and `EC2_DB_IP` in `~/.unicircle.env` matches `DB_PRIVATE_IP` in `infra/state.env`.
@@ -306,7 +386,7 @@ Real issues encountered and resolved during Milestone C (`#55`–`#60`):
   ./infra/ops/verify_no_orphans.sh     # Strict audit: must exit 0 with RESULT: PASS
   ```
   `infra/teardown.sh` terminates `unicircle-app-ec2` and `unicircle-db-ec2`, calls `infra/storage/teardown_storage.sh` to delete all S3 object versions and delete markers before deleting the bucket and detaching/deleting the EBS data volume, removes `vpce-s3`, breaks circular `sg-app <-> sg-db` rules before deleting Security Groups, deletes route tables, subnets, `unicircle-igw`, and `unicircle-vpc`, and runs a post-cleanup audit confirming zero orphaned EC2, EBS, S3, NAT Gateway, or Elastic IP resources.
-- Itemized AWS Pricing Calculator breakdown, hidden-charge checklist, and final teardown evidence (`§6.5`, `PENDING` in PR `#96`): [`docs/06-operations/COST_ESTIMATE.md`](docs/06-operations/COST_ESTIMATE.md).
+- Itemized AWS Pricing Calculator breakdown, hidden-charge checklist, and executed teardown evidence: [`docs/06-operations/COST_ESTIMATE.md` §6](docs/06-operations/COST_ESTIMATE.md#6-m3-final-estimate--us-east-1-read-2026-12-17) (executed teardown record in [§6.5](docs/06-operations/COST_ESTIMATE.md#65-ordered-cleanup-checklist-and-executed-teardown-evidence)).
 
 ### Bonus: AI Agent & MCP Server Setup (Claude / Codex)
 - **Status:** `TBD (Optional — 10 Marks)` — *Deferred to **M4** (`ADR-005`).*
