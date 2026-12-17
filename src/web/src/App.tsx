@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { StatusAlert } from './components/StatusAlert';
 import { ActivitiesPage } from './pages/ActivitiesPage';
 import { ActivityDetailPage } from './pages/ActivityDetailPage';
+import { AssistantPage } from './pages/AssistantPage';
 import { CreateActivityPage } from './pages/CreateActivityPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManageActivityPage } from './pages/ManageActivityPage';
@@ -150,6 +151,14 @@ function AppRoutes() {
     return (
       <Layout>
         <TokensPage />
+      </Layout>
+    );
+  }
+
+  if (pathname === '/assistant') {
+    return (
+      <Layout>
+        <AssistantPage />
       </Layout>
     );
   }
