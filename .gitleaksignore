@@ -1,0 +1,9 @@
+# Gitleaks false-positive fingerprints.
+#
+# Both entries are synthetic placeholder values in Vitest fixtures of the in-app
+# agent (commit 2fbc3e7, PR #113). They are not credentials, are never used
+# against a real service, and no real secret exists in those files. The
+# fingerprints pin the exact finding, so any new secret in the same files is
+# still reported. Recorded while preparing the #75/#77 Bonus security evidence.
+2fbc3e75108294700674cb80dee97c34ad34d356:src/agent/test/config.test.ts:generic-api-key:23
+2fbc3e75108294700674cb80dee97c34ad34d356:src/agent/test/agent.test.ts:generic-api-key:16
