@@ -49,6 +49,36 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
+  mcp:
+    build:
+      context: ./src/mcp
+    image: unicircle-mcp:0.1
+    # Explicit allowlist only: the MCP server forwards the caller's per-user
+    # Bearer token to the Application HTTP API and never receives database
+    # credentials or LLM_API_KEY (ADR-005 / mcp-security-standards.md).
+    environment:
+      MCP_PORT: "8090"
+      MCP_API_BASE_URL: "http://api:8080/api"
+      MCP_REQUEST_TIMEOUT_MS: "${MCP_REQUEST_TIMEOUT_MS:-10000}"
+      MCP_MAX_BODY_BYTES: "${MCP_MAX_BODY_BYTES:-65536}"
+      MCP_RATE_LIMIT_PER_MIN: "${MCP_RATE_LIMIT_PER_MIN:-60}"
+    # NO ports: the MCP server stays internal, reachable only through Caddy.
+    networks: [app_net]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+
   proxy:
     build:
       context: .
@@ -66,6 +96,8 @@ services:
       - caddy_config:/config
     depends_on:
       api:
+        condition: service_healthy
+      mcp:
         condition: service_healthy
     networks: [app_net]
     restart: unless-stopped

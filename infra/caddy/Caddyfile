@@ -31,6 +31,18 @@
 		reverse_proxy api:8080
 	}
 
+	# Remote MCP Server (Streamable HTTP — ADR-005, Issue #72).
+	handle /mcp {
+		reverse_proxy mcp:8090 {
+			flush_interval -1
+		}
+	}
+	handle /mcp/* {
+		reverse_proxy mcp:8090 {
+			flush_interval -1
+		}
+	}
+
 	# React + Vite SPA static files with client-side routing fallback.
 	handle {
 		root * /srv
