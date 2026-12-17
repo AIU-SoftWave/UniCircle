@@ -1,0 +1,30 @@
+# Issue #57 (T4 / R5) — Application Authorization & Negative Access Checks (Redacted)
+# Captured: 2026-12-17T07:01:23Z — 2026-12-17T07:01:48Z (AWS Academy Learner Lab us-east-1)
+# Note: Workstation curl used --resolve <APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP> due to WSL local stub DNS negative cache.
+
+=== 1. Student Requests Upload URL on Activity -> HTTP 403 Forbidden ===
+[2026-12-17T07:01:23Z] POST https://<APP_DOMAIN>/api/auth/login (student1@example.test) -> HTTP 200
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/stu1.cookies \
+    -H "X-CSRF-TOKEN: <REDACTED_CSRF_TOKEN>" -H 'Content-Type: application/json' \
+    -X POST "https://<APP_DOMAIN>/api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/upload-url" \
+    -d '{"kind":"rulebook","content_type":"application/pdf","size_bytes":642,"file_name":"unauthorized.pdf"}'
+[2026-12-17T07:01:23Z] HTTP 403
+{"error": {"code": "FORBIDDEN", "message": "You are not allowed to perform this action."}}
+
+=== 2. Student Requests Download URL on Non-Published (Archived) Activity -> HTTP 404 Not Found ===
+# Note: POST /api/activities creates activities in status=published; archiving transitions to non-published
+# (ActivityVisibility.CanView restricts non-published activities to the owning organizer or admin).
+[2026-12-17T07:01:47Z] organizer1 PATCH /api/activities/96c9ecf1-1458-4fa5-a700-ec4d5dfef939 {"status":"archived"} -> HTTP 200 status=archived
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/stu1.cookies \
+    "https://<APP_DOMAIN>/api/activities/96c9ecf1-1458-4fa5-a700-ec4d5dfef939/attachments/7bb2ac77-b1c7-42db-a451-83349b928379/download-url"
+[2026-12-17T07:01:47Z] HTTP 404
+{"error": {"code": "NOT_FOUND", "message": "Activity was not found."}}
+
+=== 3. Cross-Family Organizer Requests Upload URL on Another Family's Activity -> HTTP 403 Forbidden ===
+[2026-12-17T07:01:47Z] POST https://<APP_DOMAIN>/api/auth/login (organizer2@example.test) -> HTTP 200
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/org2.cookies \
+    -H "X-CSRF-TOKEN: <REDACTED_CSRF_TOKEN>" -H 'Content-Type: application/json' \
+    -X POST "https://<APP_DOMAIN>/api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/upload-url" \
+    -d '{"kind":"rulebook","content_type":"application/pdf","size_bytes":642,"file_name":"cross-family.pdf"}'
+[2026-12-17T07:01:48Z] HTTP 403
+{"error": {"code": "NOT_FAMILY_ORGANIZER", "message": "Only the family's lead organizer or an admin can manage attachments for this activity."}}

@@ -1,0 +1,51 @@
+# Issue #57 (T4 / R5) — Presigned GET (Valid & Expired After 15 Minutes) & Direct Unsigned URL Denied (Redacted)
+# Captured: 2026-12-17T07:00:09Z — 2026-12-17T07:16:17Z (AWS Academy Learner Lab us-east-1)
+# Redactions: bucket -> <S3_BUCKET>, domain -> <APP_DOMAIN>, IPs -> <EC2_APP_PUBLIC_IP>,
+#             X-Amz-Signature / X-Amz-Credential / X-Amz-Security-Token -> <REDACTED>.
+
+=== 1. Obtain Presigned GET Download URL (15-Minute Lifetime) & Download Immediately ===
+$ curl -sS --resolve "<APP_DOMAIN>:443:<EC2_APP_PUBLIC_IP>" -b /tmp/org1.cookies \
+    "https://<APP_DOMAIN>/api/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/attachments/32ca4fa9-8b73-4f54-91ab-bb3a9232e9e3/download-url"
+[2026-12-17T07:00:09Z] HTTP 200
+{
+  "attachment_id": "32ca4fa9-8b73-4f54-91ab-bb3a9232e9e3",
+  "object_key": "activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf",
+  "download_url": "https://<S3_BUCKET>.s3.us-east-1.amazonaws.com/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf?versionId=mPtPJhL8qV3LH345P5Xl..issVENU5Ix&X-Amz-Expires=900&X-Amz-Security-Token=<REDACTED>&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=<REDACTED>&X-Amz-Date=20261217T065859Z&X-Amz-SignedHeaders=host&X-Amz-Signature=<REDACTED>",
+  "s3_version_id": "mPtPJhL8qV3LH345P5Xl..issVENU5Ix",
+  "expires_at": "2026-12-17T07:13:59.8032033+00:00"
+}
+
+$ curl -sS -o /tmp/downloaded_v2.pdf -w "%{http_code}\n" "<PRESIGNED_GET_URL>"
+[2026-12-17T07:00:10Z] HTTP 200
+Downloaded size: 642 bytes
+SHA-256 (downloaded_v2.pdf): 2f317e8a5e79ef0c3c260f89e2cde3acd72fc6131f2839e1e34a370f00aeaac3
+SHA-256 (rulebook_v2.pdf):   2f317e8a5e79ef0c3c260f89e2cde3acd72fc6131f2839e1e34a370f00aeaac3
+Checksum match: True
+
+=== 2. Re-request the Exact Same Presigned GET URL After >15 Minutes ===
+$ curl -sS -i "<PRESIGNED_GET_URL>"
+[2026-12-17T07:16:17Z]
+HTTP/1.1 403 Forbidden
+x-amz-request-id: F5RN3AS435AQ84V6
+x-amz-id-2: Yw5TaTBM12ct3ZOr1y8je2Hu+5aJqzvvr7bTjhFAtAf2t8w5z2hMKDJYfVPUS3twAME2iNTtzFMRfx1Gex8Kd5IU6wee3r97
+Date: Thu, 17 Dec 2026 07:15:07 GMT
+Content-Type: application/xml
+Server: AmazonS3
+Transfer-Encoding: chunked
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Request has expired</Message><X-Amz-Expires>900</X-Amz-Expires><Expires>2026-12-17T07:13:59Z</Expires><ServerTime>2026-12-17T07:15:07Z</ServerTime><RequestId>F5RN3AS435AQ84V6</RequestId><HostId>Yw5TaTBM12ct3ZOr1y8je2Hu+5aJqzvvr7bTjhFAtAf2t8w5z2hMKDJYfVPUS3twAME2iNTtzFMRfx1Gex8Kd5IU6wee3r97</HostId></Error>
+
+=== 3. Direct Unsigned S3 Object URL (Public Access Blocked) ===
+$ curl -sS -i "https://<S3_BUCKET>.s3.amazonaws.com/activities/dc22f322-6d62-47c0-82cb-4d5fecc7164f/rulebooks/rulebook.pdf"
+[2026-12-17T07:01:01Z]
+HTTP/1.1 403 Forbidden
+x-amz-request-id: VR9D9A75AS09YT76
+x-amz-id-2: 8ANdvZOjrAMAfBEa3roIxutMWq1XWosz3mGC+oY/kXl7/RA3+fp0BEnFVEt4d0iSMUKDcs+zpaY+kMIeUW0WFLphZGZqItru
+Date: Thu, 17 Dec 2026 06:59:51 GMT
+Content-Type: application/xml
+Server: AmazonS3
+Transfer-Encoding: chunked
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>VR9D9A75AS09YT76</RequestId><HostId>8ANdvZOjrAMAfBEa3roIxutMWq1XWosz3mGC+oY/kXl7/RA3+fp0BEnFVEt4d0iSMUKDcs+zpaY+kMIeUW0WFLphZGZqItru</HostId></Error>
