@@ -139,7 +139,7 @@ async function apiRequestWithStatus<T>(
   return { status: res.status, data: (await res.json()) as T };
 }
 
-async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { data } = await apiRequestWithStatus<T>(path, options);
   return data;
 }

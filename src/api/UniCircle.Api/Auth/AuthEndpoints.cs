@@ -25,7 +25,8 @@ internal static class AuthEndpoints
             .AllowAnonymous()
             .WithMetadata(new CsrfExemptAttribute())
             .RequireRateLimiting(AuthPolicies.LoginRateLimit);
-        app.MapPost("/api/auth/logout", Logout);
+        app.MapPost("/api/auth/logout", Logout)
+            .WithMetadata(new AllowReadOnlyBearerAttribute());
         app.MapGet("/api/auth/csrf", GetCsrfToken);
         app.MapGet("/api/users/me", GetMe);
     }
@@ -84,10 +85,27 @@ internal static class AuthEndpoints
             new UserResponse(account.Id, account.Email, account.Role, account.CreatedAt), csrf));
     }
 
-    private static async Task<IResult> Logout(HttpContext http, ILoggerFactory loggers)
+    private static async Task<IResult> Logout(
+        HttpContext http, NpgsqlDataSource db, TimeProvider time, ILoggerFactory loggers, CancellationToken ct)
     {
+        var log = loggers.CreateLogger("Auth");
+        if (http.User.Identity?.AuthenticationType == ApiTokenAuthHandler.SchemeName)
+        {
+            if (http.User.CurrentTokenId() is { } tokenId)
+            {
+                await using var cmd = db.CreateCommand(
+                    "UPDATE api_tokens SET revoked_at = COALESCE(revoked_at, @now) WHERE id = @id");
+                cmd.Parameters.AddWithValue("now", time.GetUtcNow());
+                cmd.Parameters.AddWithValue("id", tokenId);
+                await cmd.ExecuteNonQueryAsync(ct);
+                log.LogInformation("User {UserId} revoked bearer token {TokenId} via logout",
+                    http.User.UserId(), tokenId);
+            }
+            return Results.NoContent();
+        }
+
         await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        loggers.CreateLogger("Auth").LogInformation("User {UserId} signed out", http.User.UserId());
+        log.LogInformation("User {UserId} signed out", http.User.UserId());
         return Results.NoContent();
     }
 
