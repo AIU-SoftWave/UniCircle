@@ -87,7 +87,7 @@ T7 CLI demo plan (region=${region}, Project=${PROJECT_TAG:-CSE363}) — no AWS c
   [S3]  aws s3api list-object-versions --region "${region}" --bucket <app-bucket> --max-items 5
 
   [EC2] aws ec2 describe-instance-status --region "${region}" --include-all-instances \\
-          --filters Name=tag:Project,Values=${PROJECT_TAG:-CSE363}   # only with --health
+          --instance-ids <project-instance-ids>   # only with --health
 
 Planned coverage: 6 operations across EC2, EBS and S3 (7 with --health).
 EOF
@@ -246,10 +246,11 @@ SERVICE_LIST="EC2, EBS, S3"
 # --- Optional: EC2 describe-instance-status -----------------------------------
 if [[ "${CHECK_HEALTH}" == "true" ]]; then
   log "Operation 7/7 [EC2 describe-instance-status --include-all-instances]:"
+  read -r -a INSTANCE_IDS_ARR <<< "${INSTANCE_IDS}"
   aws ec2 describe-instance-status \
     --region "${AWS_REGION}" \
     --include-all-instances \
-    --filters "Name=tag:Project,Values=${PROJECT_TAG}" \
+    --instance-ids "${INSTANCE_IDS_ARR[@]}" \
     --query 'InstanceStatuses[].{InstanceId:InstanceId,State:InstanceState.Name,InstanceStatus:InstanceStatus.Status,SystemStatus:SystemStatus.Status,AZ:AvailabilityZone}' \
     --output table | redact_stream
   OPERATION_COUNT=7
