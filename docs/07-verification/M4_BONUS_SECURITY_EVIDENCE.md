@@ -313,3 +313,6 @@ Expected (to be replaced by real output): `HTTP/1.1 401` / `HTTP/2 401` with `{"
 - **Fixture:** Synthetic `student2@example.test` inserted locally with the same synthetic seed password hash as `student1@example.test`; one published synthetic activity added for the cross-user test; all test registrations removed after the run.
 - **Result:** `S1`–`S6` all **PASS** again on the current commit — unauthenticated `/mcp` and `/api/agent/chat` → `401`; invalid token → `401`; `read_only` write → `403 INSUFFICIENT_TOKEN_SCOPE`; cross-user cancel → `403 FORBIDDEN`; owner cancel → cancelled; invalid UUID / extra field / overlong `q` → MCP `-32602` validation errors; bearer-only token mint → `403`; revoked token → immediate `401`; `mcp`/`agent` have no host port bindings, read-only root FS, and `app_net` only.
 - **Raw redacted output:** [`evidence/m4/75/local-security-rerun-2026-12-18.txt`](evidence/m4/75/local-security-rerun-2026-12-18.txt)
+- **Raw terminal screenshot:** gitleaks no-leaks scan, compact redacted `S1`–`S6` evidence extract and persona verdict (cropped to the terminal window from a raw Wayland compositor capture; no overlay or compositing):
+
+![Local #75 security verification terminal](evidence/m4/75/local-security-rerun.png)
