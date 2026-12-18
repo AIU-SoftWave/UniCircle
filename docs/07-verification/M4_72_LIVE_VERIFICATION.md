@@ -45,6 +45,10 @@ Raw browser screenshot captured with Mozilla Firefox MCP over the public Let's E
 
 ![Live UniCircle sign-in page over Let's Encrypt HTTPS](evidence/m4/72/live-72-home.png)
 
+Raw terminal screenshot of the live TLS certificate, unauthenticated `/mcp` `401`, invalid-token `401`, `/health` `200` and `/health/ready` `404` checks (cropped to the terminal window from a raw Wayland compositor capture; no overlay or compositing):
+
+![Live UniCircle TLS certificate and MCP 401 verification terminal](evidence/m4/72/live-72-tls-mcp.png)
+
 ## 3. Unauthenticated `/mcp` request → `401` `[measured]`
 
 ```bash
