@@ -41,6 +41,10 @@ notAfter=Mar 18 15:35:20 2027 GMT
 - `GET https://<APP_DOMAIN>/health/ready` → **HTTP 404** (publicly blocked)
 - `GET http://<APP_DOMAIN>/health` → **HTTP 308** → `https://<APP_DOMAIN>/health`
 
+Raw browser screenshot captured with Mozilla Firefox MCP over the public Let's Encrypt HTTPS endpoint (no overlay):
+
+![Live UniCircle sign-in page over Let's Encrypt HTTPS](evidence/m4/72/live-72-home.png)
+
 ## 3. Unauthenticated `/mcp` request → `401` `[measured]`
 
 ```bash
