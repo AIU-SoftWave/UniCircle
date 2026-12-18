@@ -1,0 +1,11 @@
+# Claude custom connector — live UniCircle MCP tool call transcript (redacted)
+# Captured from the actual logged-in Firefox Claude conversation via AT-SPI text extraction
+# Connector: UniCircle Campus Hub | Server URL: https://<APP_DOMAIN>/mcp | Auth: Authorization Bearer (API key method)
+
+You said: Use the UniCircle Campus Hub connector to search UniCircle activities and list the results.
+Use the UniCircle Campus Hub connector to search UniCircle activities and list the results.
+Claude responded: The search returned 1 activity:
+Loaded tools, used UniCircle Campus Hub integration
+The search returned 1 activity:
+M4 Bonus Demo Activity
+I ran the search with no filters, so this is everything visible to your account. I can narrow it by keyword, category, or date range, or register you for this activity.
