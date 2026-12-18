@@ -292,3 +292,15 @@ Expected (to be replaced by real output): `HTTP/1.1 401` / `HTTP/2 401` with `{"
 - [x] No real PII: only synthetic `student1/student2@example.test`
 - [x] No AWS account IDs, access keys, session tokens, domains or public IPs in this record
 - [x] Raw unredacted outputs kept outside Git (`/tmp/opencode/unicircle-m4/raw/`)
+
+---
+
+## 10. Cloud Security Reviewer Persona Audit (2026-12-18, local)
+
+- **Reviewer:** `.agents/agents/cloud-security-reviewer.md` persona
+- **Scope:** `src/mcp/`, `src/agent/`, MCP/agent Compose definitions and Caddy routes, API token/scope enforcement, and local Bonus evidence
+- **Verdict:** **`APPROVED`** — no open `CRITICAL`/`HIGH`/`MEDIUM` findings; one documented `LOW` limitation (in-memory per-IP rate limiter)
+- **Secret scan:** `gitleaks` v8.21.2 (Docker) full local repo scan → `158 commits scanned`, **`no leaks found`**
+- **Full review record:** [`M4_CLOUD_SECURITY_REVIEW.md`](./M4_CLOUD_SECURITY_REVIEW.md)
+
+> This audit is local/static only; live HTTPS endpoint evidence is tracked separately under `#72` (`M4_72_LIVE_VERIFICATION.md` in PR #119).
