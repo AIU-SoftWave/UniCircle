@@ -27,6 +27,10 @@
 
 **Redacted log:** [`evidence/m4/74/claude-connector-transcript.txt`](evidence/m4/74/claude-connector-transcript.txt)
 
+**Raw browser screenshot:** real logged-in Claude web chat showing `Loaded tools, used UniCircle Campus Hub integration` and the `search_activities` result (cropped to the chat content; no overlay or compositing):
+
+![Claude custom connector calling UniCircle search_activities](evidence/m4/74/claude-connector-result.png)
+
 ---
 
 ## 2. Codex MCP Client `[measured]`
@@ -59,6 +63,10 @@ final answer: "- **M4 Bonus Demo Activity** — Synthetic Demo Hall"
 ```
 
 **Redacted Codex session log:** [`evidence/m4/74/codex-mcp-call.jsonl`](evidence/m4/74/codex-mcp-call.jsonl)
+
+**Raw terminal screenshot:** real Codex CLI terminal showing `mcp: unicircle/search_activities (completed)` and the returned activity (cropped to the terminal window from a raw Wayland compositor capture; no overlay or compositing):
+
+![Codex CLI calling UniCircle search_activities over MCP](evidence/m4/74/codex-mcp-call.png)
 
 ---
 
