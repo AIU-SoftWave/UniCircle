@@ -2,7 +2,7 @@
 
 > **Source of truth:** `CSE363_Cloud_Computing_Project_Updated.pdf` §7 *Milestone C — Final submission* (Week 14), §8 *Minimum verification and demonstration standard* and §9 *Presentation and individual assessment*.
 > **Status values:** `present` (in the repository and verified), `human` (a team member must complete this step outside the repository).
-> **Last updated:** 2026-12-17 · Issue [#67](https://github.com/AIU-SoftWave/UniCircle/issues/67)
+> **Last updated:** 2026-12-20 · Issues [#67](https://github.com/AIU-SoftWave/UniCircle/issues/67), [#77](https://github.com/AIU-SoftWave/UniCircle/issues/77)
 
 The specification asks for **one team package or repository link on Canvas** (repository accessible to the teaching team) containing everything below.
 
@@ -36,7 +36,7 @@ The specification asks for **one team package or repository link on Canvas** (re
 | `T7` Automation | `docs/07-verification/M3_T7_AWS_CLI_AUTOMATION.md` | 7/7 present | `Pass` | 2026-12-17 | `M3_T7_AWS_CLI_AUTOMATION.md` |
 | `T8` Operational failure | `docs/07-verification/M3_T8_FAILURE_RECOVERY.md` | 7/7 present | `Pass` | 2026-12-17 | `M3_T8_FAILURE_RECOVERY.md` |
 
-**Matrix result:** all eight mandatory rows in `docs/07-verification/TEST_RECORD_TEMPLATE.md` are `Pass` with a date, executor and evidence reference. The optional Bonus 1–4 row remains `Pending` (the Bonus is not part of the Core Milestone C package).
+**Matrix result:** all eight mandatory rows in `docs/07-verification/TEST_RECORD_TEMPLATE.md` are `Pass` with a date, executor and evidence reference. The optional Bonus 1–4 row is now `Pass` (2026-12-20, see §4). The Bonus is not part of the Core Milestone C package.
 
 ## 3. Canvas submission (human)
 
@@ -51,6 +51,7 @@ The specification asks for **one team package or repository link on Canvas** (re
 | Requirement | Path / owner | Status |
 | :--- | :--- | :---: |
 | Presentation deck | `docs/09-presentation/SLIDES.md`, `UniCircle_Final_Demo_CSE363.pdf`, `UniCircle_Final_Demo_CSE363.pptx` (18 slides, 14 min 30 s timed across all 6 members + 2 backup slides; PR #106 / Issue #66) | `present` |
+| Optional Bonus (AI agent + remote MCP): self-check, verification matrix and demo video | `docs/07-verification/M4_BONUS_SELF_CHECK.md` (10/10 `[x]`), `docs/07-verification/M4_BONUS_DEMO_VIDEO.md`, video: <https://drive.google.com/file/d/1pUnPcep8votnMNaViV_NFe8c9dmTnuEu/view?usp=sharing> (Issue #77) | `present` |
 | Final demonstration, 12–15 minutes, all six members participate (§9) | Runbook & speaker assignment merged in `docs/09-presentation/DEMO_RUNBOOK.md`; live 6-member rehearsal & final teardown after demo remain human steps | `human` |
 
 ## 5. Open items before this checklist is complete
@@ -58,6 +59,7 @@ The specification asks for **one team package or repository link on Canvas** (re
 - [x] #65 merged → rows 5 and 6c flipped to `present` with report links.
 - [x] #66 merged → presentation deck flipped to `present` with deck/runbook links.
 - [x] Milestone C AI-declaration rows updated for Issues #65–#67.
+- [x] Optional Bonus closed (#77): demo video linked, self-check 10/10, Bonus row in `TEST_RECORD_TEMPLATE.md` set to `Pass`.
 - [ ] Each team member adds their own Milestone C rows to `docs/08-report/CONTRIBUTION_LOG.md`.
 - [ ] Live 6-member demo rehearsal held within 15 minutes (Issue #66) and final teardown run after the demo.
 - [ ] The Canvas deadline above is filled in and the repository link is submitted on Canvas by the team.
