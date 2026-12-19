@@ -21,11 +21,11 @@
 | 5 | Tools are scoped per user, and inputs are validated on the server. | `[x]` | `[measured]` locally: `read_only` token cannot write (`403 INSUFFICIENT_TOKEN_SCOPE`, S2); `student2` cannot cancel `student1`'s registration (`403 FORBIDDEN`, S3); invalid UUID / extra field / overlong `q` rejected by Zod (`-32602`, S4). |
 | 6 | The agent discovers tools from the MCP server and completes a multi-step task. | `[ ]` | **PENDING LIVE SESSION.** The agent service is merged (`#73`) and discovers tools at runtime, but a real multi-step LLM run needs `LLM_API_KEY` and a live token; it will be recorded in the `#77` demo. The MCP-side tool chain itself is proven locally (S2/S3). |
 | 7 | The same server works from the app, Claude, and Codex. | `[ ]` | **PENDING LIVE SESSION.** The app path is proven locally; Claude custom connector and Codex MCP client require the public HTTPS endpoint and their own accounts (`#74`). |
-| 8 | README includes setup, deployment, Claude steps, and the Codex snippet. | `[ ]` | **PENDING.** `README.md` §Bonus currently states the expected contents and links ADR-005/007; the concrete Claude steps and Codex `config.toml` snippet are the scope of `#76`. `src/mcp/README.md` covers the server itself. |
+| 8 | README includes setup, deployment, Claude steps, and the Codex snippet. | `[x]` | `README.md` §Optional Bonus (merged in `#76` / PR #116, `main @ 533e223`) includes prerequisites, env table, local/EC2 deployment, `/mcp` URL, 5-tool table, token setup, concrete Claude custom-connector steps, and the Codex `~/.codex/config.toml` snippet with `bearer_token_env_var`. See [`src/mcp/README.md`](../../src/mcp/README.md) for server details. |
 | 9 | Architecture diagram and demo video are included. | `[ ]` | **PENDING (#77).** The Bonus architecture diagram exists ([`docs/05-diagrams/architecture-hld-bonus.png`](../05-diagrams/architecture-hld-bonus.png)); the demo video is not recorded yet. |
 | 10 | No secrets are committed; .env.example is provided. | `[x]` | `.env.example` is committed with placeholders only; `.env` stays untracked. `gitleaks detect --source . --redact` reports `no leaks found` after the two justified synthetic-test fingerprints in `.gitleaksignore` (see S6 and §3 below). No `uc_pat_…` token, cookie or password is committed. |
 
-**Local score of the 10 items: 5 `[x]` · 5 `[ ]` (all five pending items are live-session or demo-video work).**
+**Local score of the 10 items: 6 `[x]` · 4 `[ ]` (remaining items are live-session or demo-video work). Following the local `gitleaks` + Cloud Security Reviewer persona audit, item 8 was updated on 2026-12-18 (`main @ 533e223`, PR #116).**
 
 ---
 
@@ -44,7 +44,7 @@ Per `.agents/skills/cse363-verification-evidence/SKILL.md` §2 and the Bonus Gui
 
 ## 3. Notes for the Grader / Reviewer
 
-- The five pending items are not missing implementation work hidden behind a check mark; they are exactly the items that need a live public endpoint, external client accounts or a recorded video.
+- The four pending items are not missing implementation work hidden behind a check mark; they are exactly the items that need a live public endpoint, external client accounts or a recorded video.
 - The local run used an isolated Compose project because the shared workstation already had another stack on ports `80/443`; the service definitions and security settings are the same as `compose.yaml` (see the evidence record's isolation note).
 - `gitleaks` initially flagged two synthetic Vitest placeholder values in `src/agent/test/` that were already present on `main` (commit `2fbc3e7`). They are not credentials. The two exact fingerprints are documented in `.gitleaksignore`, and the resulting full-history scan is genuinely clean.
 - Live EC2, Claude, Codex and the demo video are tracked in [`BONUS_DEMO_RUNBOOK.md`](../09-presentation/BONUS_DEMO_RUNBOOK.md) and remain open under `#75` / `#77`.
