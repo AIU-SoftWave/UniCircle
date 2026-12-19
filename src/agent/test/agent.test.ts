@@ -233,6 +233,20 @@ function makeConfig(mcpUrl: string, llmBaseUrl: string, overrides: Partial<Agent
   };
 }
 
+/** Starts mock MCP + LLM servers, sends one authenticated chat message, and returns the response. */
+async function chatOnce(message: string, handler: LlmStepHandler) {
+  const mcp = await startTestMcpServer();
+  const llm = await startMockLlmServer(handler);
+  try {
+    const app = createApp(makeConfig(mcp.url, llm.baseUrl), { auditSink: () => undefined });
+    const res = await request(app).post('/api/agent/chat').set('Authorization', `Bearer ${VALID_TOKEN}`).send({ message });
+    return { res, llmRequests: llm.requests };
+  } finally {
+    await llm.close();
+    await mcp.close();
+  }
+}
+
 describe('In-App AI Agent Service (end-to-end)', () => {
   const cleanups: Array<() => Promise<void>> = [];
 
@@ -334,39 +348,17 @@ describe('In-App AI Agent Service (end-to-end)', () => {
   });
 
   it('round-trips provider tool-call metadata (e.g. Gemini thought signatures) on follow-up turns', async () => {
-    const mcp = await startTestMcpServer();
-    cleanups.push(mcp.close);
-
-    const thoughtSignature = { google: { thought_signature: 'opaque-thought-signature' } };
-    const llm = await startMockLlmServer((_req, turn) => {
-      if (turn === 0) {
-        return {
-          content: null,
-          tool_calls: [
-            {
-              id: 'call_sig',
-              type: 'function',
-              function: { name: 'search_activities', arguments: '{}' },
-              extra_content: thoughtSignature,
-            },
-          ],
-        };
-      }
-      return { content: 'Searched activities.' };
-    });
-    cleanups.push(llm.close);
-
-    const app = createApp(makeConfig(mcp.url, llm.baseUrl), { auditSink: () => undefined });
-    const res = await request(app)
-      .post('/api/agent/chat')
-      .set('Authorization', `Bearer ${VALID_TOKEN}`)
-      .send({ message: 'Search activities' });
+    const signature = { google: { thought_signature: 'opaque-thought-signature' } };
+    const call = { id: 'call_sig', type: 'function' as const, function: { name: 'search_activities', arguments: '{}' } };
+    const { res, llmRequests } = await chatOnce('Search activities', (_req, turn) =>
+      turn === 0 ? { content: null, tool_calls: [{ ...call, extra_content: signature }] } : { content: 'Done.' },
+    );
 
     expect(res.status).toBe(200);
-    expect(llm.requests).toHaveLength(2);
-    const assistantTurn = llm.requests[1]!.body.messages.find((m) => m.role === 'assistant');
-    const toolCalls = assistantTurn?.tool_calls as Array<{ extra_content?: Record<string, unknown> }> | undefined;
-    expect(toolCalls?.[0]?.extra_content).toEqual(thoughtSignature);
+    const echoed = llmRequests[1]?.body.messages.find((m) => m.role === 'assistant')?.tool_calls as
+      | Array<{ extra_content?: unknown }>
+      | undefined;
+    expect(echoed?.[0]?.extra_content).toEqual(signature);
   });
 
   it('discovers newly added custom MCP tools at runtime without code changes', async () => {
