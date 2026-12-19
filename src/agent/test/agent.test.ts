@@ -166,7 +166,12 @@ async function startTestMcpServer(): Promise<MockMcpHarness> {
 
 type LlmStepHandler = (req: RecordedLlmRequest, turnIndex: number) => {
   content: string | null;
-  tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+  tool_calls?: Array<{
+    id: string;
+    type: 'function';
+    function: { name: string; arguments: string };
+    extra_content?: Record<string, unknown>;
+  }>;
 };
 
 async function startMockLlmServer(handler: LlmStepHandler): Promise<{
@@ -326,6 +331,42 @@ describe('In-App AI Agent Service (end-to-end)', () => {
     // Verify redacted audit log emitted.
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ event: 'agent_chat', steps: 4, tool_count: 3, status: 'ok' });
+  });
+
+  it('round-trips provider tool-call metadata (e.g. Gemini thought signatures) on follow-up turns', async () => {
+    const mcp = await startTestMcpServer();
+    cleanups.push(mcp.close);
+
+    const thoughtSignature = { google: { thought_signature: 'opaque-thought-signature' } };
+    const llm = await startMockLlmServer((_req, turn) => {
+      if (turn === 0) {
+        return {
+          content: null,
+          tool_calls: [
+            {
+              id: 'call_sig',
+              type: 'function',
+              function: { name: 'search_activities', arguments: '{}' },
+              extra_content: thoughtSignature,
+            },
+          ],
+        };
+      }
+      return { content: 'Searched activities.' };
+    });
+    cleanups.push(llm.close);
+
+    const app = createApp(makeConfig(mcp.url, llm.baseUrl), { auditSink: () => undefined });
+    const res = await request(app)
+      .post('/api/agent/chat')
+      .set('Authorization', `Bearer ${VALID_TOKEN}`)
+      .send({ message: 'Search activities' });
+
+    expect(res.status).toBe(200);
+    expect(llm.requests).toHaveLength(2);
+    const assistantTurn = llm.requests[1]!.body.messages.find((m) => m.role === 'assistant');
+    const toolCalls = assistantTurn?.tool_calls as Array<{ extra_content?: Record<string, unknown> }> | undefined;
+    expect(toolCalls?.[0]?.extra_content).toEqual(thoughtSignature);
   });
 
   it('discovers newly added custom MCP tools at runtime without code changes', async () => {
