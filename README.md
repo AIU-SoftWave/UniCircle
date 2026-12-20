@@ -218,6 +218,12 @@ Point `<APP_DOMAIN>` to `<EC2_APP_PUBLIC_IP>` (`proxied=false`, TTL `60`) **befo
 ./infra/dns/update_dns.sh --wait      # Creates/updates A record and waits for DNS resolution
 ```
 
+No Cloudflare zone? Use a free DuckDNS name instead (ADR-006, Amendment 1): copy `infra/dns/duckdns.env.example` to `~/.config/unicircle/duckdns.env` (`chmod 600`), set `APP_DOMAIN="<name>.duckdns.org"` and `DNS_PROVIDER="duckdns"` in `infra/config.env`, then run:
+
+```bash
+./infra/dns/update_duckdns.sh --wait  # Points <name>.duckdns.org at APP_PUBLIC_IP and waits for DNS
+```
+
 > [!NOTE]
 > If `--wait` times out after 180s with an empty local resolution (`NXDOMAIN`), that timeout is **non-fatal** when Cloudflare DoH already resolves `<APP_DOMAIN>` to `<EC2_APP_PUBLIC_IP>` — it is caused by a local/WSL stub resolver negative cache. Verify via Cloudflare DoH and continue using `curl --resolve` (see [Troubleshooting](#troubleshooting)).
 

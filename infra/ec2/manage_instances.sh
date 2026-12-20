@@ -21,9 +21,10 @@ Usage:
 Commands:
   start   Start Private DB EC2 first, then Public App EC2; wait for health;
           refresh APP_PUBLIC_IP in infra/state.env; rotate OPERATOR_CIDR in sg-app.
-          When UPDATE_DNS=true (infra/config.env or environment), also run
-          infra/dns/update_dns.sh --wait to point the Cloudflare A record at
-          the refreshed APP_PUBLIC_IP.
+          When UPDATE_DNS=true (infra/config.env or environment), also point
+          APP_DOMAIN at the refreshed APP_PUBLIC_IP: DNS_PROVIDER=cloudflare
+          (default) runs infra/dns/update_dns.sh --wait; DNS_PROVIDER=duckdns
+          runs infra/dns/update_duckdns.sh --wait.
   stop    Stop Public App EC2 and Private DB EC2 cleanly to conserve Learner Lab credits.
   status  Show current EC2 states, private/public IPs, and sg-app TCP/22 allowlist.
 EOF
@@ -112,16 +113,21 @@ rotate_ssh_cidr() {
 }
 
 refresh_dns_if_enabled() {
-  local dns_script="${INFRA_DIR}/dns/update_dns.sh"
+  local dns_script provider_name
   if [[ "${UPDATE_DNS}" != "true" ]]; then
     return 0
   fi
+  case "${DNS_PROVIDER}" in
+    cloudflare) dns_script="${INFRA_DIR}/dns/update_dns.sh"; provider_name="Cloudflare" ;;
+    duckdns) dns_script="${INFRA_DIR}/dns/update_duckdns.sh"; provider_name="DuckDNS" ;;
+    *) die "Unknown DNS_PROVIDER '${DNS_PROVIDER}' (expected cloudflare or duckdns)." ;;
+  esac
   if [[ ! -f "${dns_script}" ]]; then
     die "UPDATE_DNS=true but ${dns_script} is missing."
   fi
-  log "UPDATE_DNS=true: syncing Cloudflare A record for APP_DOMAIN via infra/dns/update_dns.sh --wait..."
+  log "UPDATE_DNS=true: syncing ${provider_name} A record for APP_DOMAIN via infra/dns/$(basename "${dns_script}") --wait..."
   if ! bash "${dns_script}" --wait; then
-    die "EC2 instances are running, but the Cloudflare DNS update failed. Fix the Cloudflare env and re-run: infra/dns/update_dns.sh --wait"
+    die "EC2 instances are running, but the ${provider_name} DNS update failed. Fix its env file and re-run: infra/dns/$(basename "${dns_script}") --wait"
   fi
 }
 
@@ -155,6 +161,7 @@ AWS_REGION="${AWS_REGION:-us-east-1}"
 PROJECT_TAG="${PROJECT_TAG:-CSE363}"
 OPERATOR_CIDR="${OPERATOR_CIDR:-}"
 UPDATE_DNS="${UPDATE_DNS:-false}"
+DNS_PROVIDER="${DNS_PROVIDER:-cloudflare}"
 
 if ! command -v aws >/dev/null 2>&1 || [[ "$(aws --version 2>&1)" != aws-cli/2.* ]]; then
   die "AWS CLI v2 is required."
