@@ -17,7 +17,7 @@
 | **T6** | `R2`, `R3` | Security: network boundary (1 allowed / 2 blocked paths) and IAM permission evidence | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T6_SECURITY_BOUNDARY_IAM.md`](./M3_T6_SECURITY_BOUNDARY_IAM.md) |
 | **T7** | `R7` | Automation: AWS CLI v2 operations and a reusable script (3+ ops / 2+ services) | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T7_AWS_CLI_AUTOMATION.md`](./M3_T7_AWS_CLI_AUTOMATION.md) |
 | **T8** | `R8` | Operational Failure: diagnose a stopped/unhealthy container and restore service | `Pass` | 2026-12-17 | `@AbooSalh` (AI-assisted, see AI_DECLARATION) | [`M3_T8_FAILURE_RECOVERY.md`](./M3_T8_FAILURE_RECOVERY.md) |
-| **Bonus 1–4** | *Bonus (Optional)* | Remote MCP transport/boundary, per-user auth, agent workflow, live client proof | `Pending` | *YYYY-MM-DD* | *@handle* | *TBD* |
+| **Bonus 1–4** | *Bonus (Optional)* | Remote MCP transport/boundary, per-user auth, agent workflow, live client proof | `Pass` | 2026-12-20 | `@AbooSalh`, `@Slim-Hady` (AI-assisted, see AI_DECLARATION) | [`M4_BONUS_SELF_CHECK.md`](./M4_BONUS_SELF_CHECK.md) (10/10, 4-part matrix), [`M4_BONUS_DEMO_VIDEO.md`](./M4_BONUS_DEMO_VIDEO.md) |
 
 > These test definitions follow the official `CSE363_Cloud_Computing_Project_Updated.pdf` §8. Schedule teardown/cost evidence under `R8` using `T7` CLI output; `T8` is the operational-failure/recovery test, not the teardown test.
 

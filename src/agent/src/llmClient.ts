@@ -34,6 +34,7 @@ export interface LlmToolCall {
     name: string;
     arguments: string;
   };
+  extra_content?: Record<string, unknown>;
 }
 
 export type LlmMessage =
@@ -75,6 +76,7 @@ function parseToolCalls(raw: unknown): LlmToolCall[] {
       id?: unknown;
       type?: unknown;
       function?: { name?: unknown; arguments?: unknown };
+      extra_content?: unknown;
     };
     if (
       typeof rec.id === 'string' &&
@@ -83,14 +85,18 @@ function parseToolCalls(raw: unknown): LlmToolCall[] {
       typeof rec.function.name === 'string' &&
       rec.function.name.length > 0
     ) {
-      calls.push({
+      const call: LlmToolCall = {
         id: rec.id,
         type: 'function',
         function: {
           name: rec.function.name,
           arguments: typeof rec.function.arguments === 'string' ? rec.function.arguments : '{}',
         },
-      });
+      };
+      if (rec.extra_content !== null && typeof rec.extra_content === 'object' && !Array.isArray(rec.extra_content)) {
+        call.extra_content = rec.extra_content as Record<string, unknown>;
+      }
+      calls.push(call);
     }
   }
   return calls;
